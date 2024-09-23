@@ -105,6 +105,30 @@ function Copy-Syncthing {
     Write-Host "All folders have been copied to their respective repo locations."
 }
 
+# Function to backup all WiFi profiles
+function Backup-Wifi-Profiles {
+  param (
+    [string]$repoPath
+  )
+
+  # Get the WiFi profiles
+  $wifiProfiles = @(netsh wlan show profiles)
+
+  if (-not $wifiProfiles) {
+    Write-Error "No WiFi profiles found."
+    return
+  }
+
+  $backupPath = Join-Path -Path $repoPath -ChildPath "Profiles"
+  try {
+    netsh wlan export profile folder="$backupPath" key=clear
+    Write-Output "WiFi profiles backed up to $backupPath"
+    Write-Output "Successfully backed up $($wifiProfiles.Count) WiFi profiles.`n"
+  } catch {
+    Write-Error "Failed to backup WiFi profiles: $($Error[0].Message)"
+  }
+}
+
 # Function to add a repository with a name
 function Add-Repo {
     $config = Load-Config
@@ -334,8 +358,12 @@ function Sync-All {
         Write-Host "============================="
 
         # Only copy folders if the repo path matches the Syncthing repo
-        if ($folderName -eq "Syncthing") {
+        if ($folderName -like "Syncthing") {
             Copy-Syncthing -repoPath $repo.Path
+        }
+        if ($folderName -like "Win10 WiFi Profiles") {
+            # Run the command before syncing the repository
+            Backup-Wifi-Profiles -repoPath $repo.Path
         }
 
         Write-Host "Syncing repository: $($repo.Path)"
