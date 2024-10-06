@@ -1,3 +1,10 @@
+# Path to the GitRepoManager directory in the user's document folder
+$gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
+# Path to the reposConfig.json file
+$configFilePath = $gitRepoManagerPath + "\reposConfig.json"
+# Path to the log folder within the GitRepoManager directory in the documents folder
+$logFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "logs"
+
 # Function to log messages
 function Log-Message {
     param (
@@ -8,7 +15,6 @@ function Log-Message {
     $formattedMessage = "$timestamp - $message"
     $formattedMessage | Out-File -Append -FilePath $logFilePath
 }
-
 # Function to load configuration
 function Load-Config {
     if (Test-Path $configFilePath) {
@@ -21,7 +27,6 @@ function Load-Config {
     }
     return $config
 }
-
 # Function to save configuration
 function Save-Config {
     param (

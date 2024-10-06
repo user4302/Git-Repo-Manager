@@ -54,7 +54,6 @@ function Status-All {
     }
 
 }
-
 # Function to sync a repository in a table format
 function Sync-Repo {
     $config = Load-Config
@@ -84,7 +83,6 @@ function Sync-Repo {
         Log-Message "Invalid selection for Sync-Repo: $repoNumber"
     }
 }
-
 # Function to sync all repositories
 function Sync-All {
     param (
@@ -153,7 +151,6 @@ function Sync-All {
     Log-Message "Selected repositories synced."
     Read-Host "Press Enter to go back"
 }
-
 # Function to configure git settings locally for each repository in a table format
 function Config-Git {
     $config = Load-Config

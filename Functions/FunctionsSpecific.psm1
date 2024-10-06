@@ -41,7 +41,6 @@ function Copy-Syncthing {
 
     Write-Host "All folders have been copied to their respective repo locations."
 }
-
 # Function to backup all WiFi profiles
 function Backup-Wifi-Profiles {
   param (

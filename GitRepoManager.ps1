@@ -5,15 +5,16 @@ Import-Module -Name "$PSScriptRoot\Functions\FunctionsSpecific.psm1" -Function C
 
 # Path to the GitRepoManager directory in the user's document folder
 $gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
+# Path to the reposConfig.json file
+$configFilePath = $gitRepoManagerPath + "\reposConfig.json"
+# Path to the log folder within the GitRepoManager directory in the documents folder
+$logFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "logs"
+
 
 # Ensure the GitRepoManager directory exists
 if (-not (Test-Path $gitRepoManagerPath)) {
     New-Item -ItemType Directory -Path $gitRepoManagerPath | Out-Null
 }
-
-# Path to the reposConfig.json file
-$configFilePath = $gitRepoManagerPath + "\reposConfig.json"
-
 # Ensure the reposConfig.json file exists with initial content
 if (-not (Test-Path $configFilePath)) {
     $initialConfig = @{
@@ -21,10 +22,6 @@ if (-not (Test-Path $configFilePath)) {
     }
     $initialConfig | ConvertTo-Json -Depth 10 | Set-Content $configFilePath
 }
-
-# Path to the log folder within the GitRepoManager directory in the documents folder
-$logFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "logs"
-
 # Ensure the log folder exists
 if (-not (Test-Path $logFolderPath)) {
     New-Item -ItemType Directory -Path $logFolderPath | Out-Null

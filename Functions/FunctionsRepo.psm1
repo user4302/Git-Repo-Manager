@@ -1,3 +1,8 @@
+# Path to the GitRepoManager directory in the user's document folder
+$gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
+# Path to the reposConfig.json file
+$configFilePath = $gitRepoManagerPath + "\reposConfig.json"
+
 # Function to add a repository with a name
 function Add-Repo {
     $config = Load-Config
@@ -19,9 +24,8 @@ function Add-Repo {
     Write-Host "Repository added successfully."
     Log-Message "Repository added: $repoName - $repoPath"
 }
-
 # Function to view repositories in a table format
-function View-Repos {
+function View-Repos {gitRepoManagerPath
     $config = Load-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."
@@ -44,7 +48,6 @@ function View-Repos {
     }
     Read-Host "Press Enter to go back"
 }
-
 # Function to open a repository folder in a table format
 function Open-Repo {
     $config = Load-Config
@@ -81,7 +84,6 @@ function Open-Repo {
         Log-Message "Invalid selection for Open-Repo: $repoNumber"
     }
 }
-
 # Function to remove a repository in a table format
 function Remove-Repo {
     $config = Load-Config
