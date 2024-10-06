@@ -1,3 +1,5 @@
+Import-Module -Name "$PSScriptRoot\Functions\FunctionsUtil.psm1" -Function Log-Message, Load-Config, Save-Config
+
 # Path to the GitRepoManager directory in the user's document folder
 $gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
 # Path to the reposConfig.json file
@@ -25,7 +27,7 @@ function Add-Repo {
     Log-Message "Repository added: $repoName - $repoPath"
 }
 # Function to view repositories in a table format
-function View-Repos {gitRepoManagerPath
+function View-Repos {
     $config = Load-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."

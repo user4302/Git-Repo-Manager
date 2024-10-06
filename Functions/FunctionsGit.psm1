@@ -99,6 +99,7 @@ function Sync-All {
 
         $computerName = (hostname).ToLower() -replace ' ', ''
         $newBranchFlag = $false
+        
         # Only copy folders if the repo path matches the Syncthing repo
         if ($folderName -like "Syncthing") {
             Set-Location $repo.Path
@@ -113,6 +114,7 @@ function Sync-All {
 
             Copy-Syncthing -repoPath $repo.Path
         }
+
         if ($folderName -like "Win10 WiFi Profiles") {
             # Run the command before syncing the repository
             Backup-Wifi-Profiles -repoPath $repo.Path
