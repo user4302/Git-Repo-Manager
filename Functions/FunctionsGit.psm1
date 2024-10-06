@@ -130,7 +130,6 @@ function Sync-All {
         $gitCommitOutput = git commit -m "GRM commit"
         Log-Message "[Git] commit output: $gitCommitOutput"
         
-        Write-Host "dontPullFlag: $newBranchFlag"
         if($newBranchFlag -eq $false) {
             # Capture and log the output of git pull
             $gitPullOutput = git pull
