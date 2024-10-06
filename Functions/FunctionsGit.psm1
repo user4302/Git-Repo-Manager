@@ -115,6 +115,18 @@ function Sync-All {
             Copy-Syncthing -repoPath $repo.Path
         }
 
+        if ($folderName -like "Sublime Text") {
+            Set-Location $repo.Path
+
+            $branchExists = (git branch --list $computerName) -ne $null
+            if ($branchExists) {
+                git checkout $computerName
+            } else {
+                $newBranchFlag = $true
+                git checkout -b $computerName main
+            }
+        }
+
         if ($folderName -like "Win10 WiFi Profiles") {
             # Run the command before syncing the repository
             Backup-Wifi-Profiles -repoPath $repo.Path
