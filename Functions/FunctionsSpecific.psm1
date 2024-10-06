@@ -29,17 +29,27 @@ function Copy-Syncthing {
         }
 
         # Copy the contents from the source to the destination
-        Write-Host "Copying contents from $source to $destination"
-        Copy-Item -Path "$source\*" -Destination $destination -Recurse -Force
-        Write-Host "Successfully copied contents from $source to $destination"
+        Get-ChildItem -Path $source -Exclude "LOCK" | ForEach-Object {
+            $sourceFile = $_.FullName
+            $destinationFile = Join-Path -Path $destination -ChildPath $_.Name
+
+            if ($_.PSIsContainer) {
+                Copy-Folder $sourceFile $destinationFile
+            } else {
+                Copy-Item -Path $sourceFile -Destination $destinationFile -Force
+            }
+        }
     }
 
     # Copy the folders before running any Git command
+    Write-Host "`nCopying from $syncthingSource to $syncthingTarget"
     Copy-Folder $syncthingSource $syncthingTarget
+    Write-Host "Copying from $syncTrayzorLocalSource to $syncTrayzorLocalTarget"
     Copy-Folder $syncTrayzorLocalSource $syncTrayzorLocalTarget
+    Write-Host "Copying from $syncTrayzorRoamingSource to $syncTrayzorRoamingTarget"
     Copy-Folder $syncTrayzorRoamingSource $syncTrayzorRoamingTarget
 
-    Write-Host "All folders have been copied to their respective repo locations."
+    Write-Host "All folders have been copied to their respective repo locations.`n"
 }
 # Function to backup all WiFi profiles
 function Backup-Wifi {
