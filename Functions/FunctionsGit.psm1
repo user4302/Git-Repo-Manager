@@ -106,7 +106,7 @@ function Sync-All {
             Copy-Syncthing -repoPath $repo.Path
         }
 
-        if ($folderName -like "Sublime Text" -or $folderName -like "Game Bar To-Do") {
+        if ($folderName -like "Sublime Text" -or $folderName -like "Game Bar To-Do" -or $folderName -like "Logitech G Hub") {
             Switch-Branch -computerName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
         }
 
