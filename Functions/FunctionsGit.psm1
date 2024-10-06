@@ -99,8 +99,20 @@ function Sync-All {
         Write-Host $folderName
         Write-Host "============================="
 
+        $computerName = (hostname).ToLower() -replace ' ', ''
+        $newBranchFlag = $false
         # Only copy folders if the repo path matches the Syncthing repo
         if ($folderName -like "Syncthing") {
+            Set-Location $repo.Path
+
+            $branchExists = (git branch --list $computerName) -ne $null
+            if ($branchExists) {
+                git checkout $computerName
+            } else {
+                $newBranchFlag = $true
+                git checkout -b $computerName main
+            }
+
             Copy-Syncthing -repoPath $repo.Path
         }
         if ($folderName -like "Win10 WiFi Profiles") {
@@ -120,13 +132,22 @@ function Sync-All {
         $gitCommitOutput = git commit -m "GRM commit"
         Log-Message "[Git] commit output: $gitCommitOutput"
         
-        # Capture and log the output of git pull
-        $gitPullOutput = git pull
-        Log-Message "[Git] pull output: $gitPullOutput"
+        Write-Host "dontPullFlag: $newBranchFlag"
+        if($newBranchFlag -eq $false) {
+            # Capture and log the output of git pull
+            $gitPullOutput = git pull
+            Log-Message "[Git] pull output: $gitPullOutput"
+        }
         
-        # Capture and log the output of git push
-        $gitPushOutput = git push
-        Log-Message "[Git] push output: $gitPushOutput`n"
+        if($newBranchFlag -eq $false) {
+            # Capture and log the output of git push
+            $gitPushOutput = git push
+            Log-Message "[Git] push output: $gitPushOutput`n"
+        } else{
+            # Capture and log the output of git push
+            $gitPushOutput =  git push --set-upstream origin $computerName
+            Log-Message "[Git] push --set-upstream origin output: $gitPushOutput`n"
+        }
     }
     Write-Host "`nSelected repositories synced."
     Log-Message "Selected repositories synced."
