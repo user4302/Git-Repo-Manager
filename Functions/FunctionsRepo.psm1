@@ -1,4 +1,4 @@
-Import-Module -Name "$PSScriptRoot\Functions\FunctionsUtil.psm1" -Function Log-Message, Load-Config, Save-Config
+Import-Module -Name "$PSScriptRoot\FunctionsUtil.psm1" -Function Log-Message, Load-Config, Save-Config
 
 # Path to the GitRepoManager directory in the user's document folder
 $gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
