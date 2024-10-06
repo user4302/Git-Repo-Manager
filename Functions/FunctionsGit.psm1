@@ -102,29 +102,12 @@ function Sync-All {
         
         # Only copy folders if the repo path matches the Syncthing repo
         if ($folderName -like "Syncthing") {
-            Set-Location $repo.Path
-
-            $branchExists = (git branch --list $computerName) -ne $null
-            if ($branchExists) {
-                git checkout $computerName
-            } else {
-                $newBranchFlag = $true
-                git checkout -b $computerName main
-            }
-
+            Switch-Branch -computerName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
             Copy-Syncthing -repoPath $repo.Path
         }
 
-        if ($folderName -like "Sublime Text") {
-            Set-Location $repo.Path
-
-            $branchExists = (git branch --list $computerName) -ne $null
-            if ($branchExists) {
-                git checkout $computerName
-            } else {
-                $newBranchFlag = $true
-                git checkout -b $computerName main
-            }
+        if ($folderName -like "Sublime Text" -or $folderName -like "Game Bar To-Do") {
+            Switch-Branch -computerName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
         }
 
         if ($folderName -like "Win10 WiFi Profiles") {
@@ -203,6 +186,26 @@ function Edit-Config {
     } else {
         Write-Host "Invalid selection."
         Update-Log "Invalid selection for Edit-Config: $repoNumber"
+    }
+}
+
+function Switch-Branch {
+    param (
+        [string]$computerName,
+        [string]$repoPath,
+        [ref]$newBranchFlag
+    )
+
+    Set-Location $repoPath
+    $branchExists = (git branch --list $computerName) -ne $null
+    if ($branchExists) {
+        git checkout $computerName
+        $newBranchFlag.Value = $false
+        Update-Log "[Git] checkout $computerName`n"
+    } else {
+        git checkout -b $computerName main
+        $newBranchFlag.Value = $true
+        Update-Log "[Git] git checkout -b $computerName main`n"
     }
 }
 
