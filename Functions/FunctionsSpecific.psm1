@@ -42,7 +42,7 @@ function Copy-Syncthing {
     Write-Host "All folders have been copied to their respective repo locations."
 }
 # Function to backup all WiFi profiles
-function Backup-Wifi-Profiles {
+function Backup-Wifi {
   param (
     [string]$repoPath
   )
@@ -65,4 +65,4 @@ function Backup-Wifi-Profiles {
   }
 }
 
-Export-ModuleMember -Function Copy-Syncthing, Backup-Wifi-Profiles
+Export-ModuleMember -Function Copy-Syncthing, Backup-Wifi

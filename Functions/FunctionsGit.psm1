@@ -1,6 +1,6 @@
 # Function to check the status of all repositories
-function Status-All {
-    $config = Load-Config
+function Get-Status {
+    $config = Read-Config
     $repoStatusList = @()
     $sortedRepos = $config.Repos | Sort-Object Name
     $prevName = ""
@@ -8,11 +8,11 @@ function Status-All {
 
     foreach ($repo in $sortedRepos) {
         Write-Host "Checking status of repository: $($repo.Path)"
-        Log-Message "Checking status of repository: $($repo.Path)"
+        Update-Log "Checking status of repository: $($repo.Path)"
         Set-Location $repo.Path
         $status = git status --short
         if ($status) {
-            Log-Message "[Git] status output: $status"
+            Update-Log "[Git] status output: $status"
             $statusLines = $status -split "`n"
             foreach ($line in $statusLines) {
                 $repoStatus = [PSCustomObject]@{
@@ -43,20 +43,20 @@ function Status-All {
     
     if ($reposWithChanges.Count -gt 0) {
         $choice = Read-Host "Do you want to sync the repositories with changes? (y/n)"
-        Log-Message "User input for Status-All sync choice: $choice"
+        Update-Log "User input for Get-Status sync choice: $choice"
         if ($choice -eq "y") {
             Sync-All -reposToSync $reposWithChanges
         }
     } else {
         Write-Host "No repositories with changes." -ForegroundColor Green
-        Log-Message "No repositories with changes."
+        Update-Log "No repositories with changes."
         Read-Host "Press Enter to go back"
     }
 
 }
 # Function to sync a repository in a table format
 function Sync-Repo {
-    $config = Load-Config
+    $config = Read-Config
     $sortedRepos = $config.Repos | Sort-Object Name
     $table = @()
     $sortedRepos | ForEach-Object -Begin { $i = 1 } -Process {
@@ -69,10 +69,10 @@ function Sync-Repo {
     }
     $table | Format-Table -AutoSize
     $table | ForEach-Object {
-        Log-Message "Repository: $($_.Name) - $($_.Path)"
+        Update-Log "Repository: $($_.Name) - $($_.Path)"
     }
     $repoNumber = Read-Host "Enter the number of the repo to sync (or 0 to go back)"
-    Log-Message "User input for Sync-Repo: $repoNumber"
+    Update-Log "User input for Sync-Repo: $repoNumber"
     if ($repoNumber -eq "0") { return }
     $repoIndex = [int]$repoNumber - 1
     if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
@@ -80,7 +80,7 @@ function Sync-Repo {
         Sync-All -reposToSync @($repoToSync)
     } else {
         Write-Host "Invalid selection."
-        Log-Message "Invalid selection for Sync-Repo: $repoNumber"
+        Update-Log "Invalid selection for Sync-Repo: $repoNumber"
     }
 }
 # Function to sync all repositories
@@ -89,7 +89,7 @@ function Sync-All {
         [Parameter(Mandatory=$false)]
         [array]$reposToSync = @()
     )
-    $config = Load-Config
+    $config = Read-Config
     $repos = if ($reposToSync.Count -gt 0) { $reposToSync } else { $config.Repos }
     foreach ($repo in $repos) {
         Write-Host "`n============================="
@@ -129,47 +129,47 @@ function Sync-All {
 
         if ($folderName -like "Win10 WiFi Profiles") {
             # Run the command before syncing the repository
-            Backup-Wifi-Profiles -repoPath $repo.Path
+            Backup-Wifi -repoPath $repo.Path
         }
 
         Write-Host "Syncing repository: $($repo.Path)"
-        Log-Message "Syncing repository: $($repo.Path)"
+        Update-Log "Syncing repository: $($repo.Path)"
         Set-Location $repo.Path
         
         # Stage all updated files
         $gitAddOutput = git add .
-        Log-Message "[Git] add . output: $gitAddOutput"
+        Update-Log "[Git] add . output: $gitAddOutput"
         
         # Capture and log the output of git commit
         $gitCommitOutput = git commit -m "GRM commit"
-        Log-Message "[Git] commit output: $gitCommitOutput"
+        Update-Log "[Git] commit output: $gitCommitOutput"
         
         if($newBranchFlag -eq $false) {
             # Capture and log the output of git pull
             $gitPullOutput = git pull
-            Log-Message "[Git] pull output: $gitPullOutput"
+            Update-Log "[Git] pull output: $gitPullOutput"
         }
         
         if($newBranchFlag -eq $false) {
             # Capture and log the output of git push
             $gitPushOutput = git push
-            Log-Message "[Git] push output: $gitPushOutput`n"
+            Update-Log "[Git] push output: $gitPushOutput`n"
         } else{
             # Capture and log the output of git push
             $gitPushOutput =  git push --set-upstream origin $computerName
-            Log-Message "[Git] push --set-upstream origin output: $gitPushOutput`n"
+            Update-Log "[Git] push --set-upstream origin output: $gitPushOutput`n"
         }
     }
     Write-Host "`nSelected repositories synced."
-    Log-Message "Selected repositories synced."
+    Update-Log "Selected repositories synced."
     Read-Host "Press Enter to go back"
 }
 # Function to configure git settings locally for each repository in a table format
-function Config-Git {
-    $config = Load-Config
+function Edit-Config {
+    $config = Read-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."
-        Log-Message "No repositories added."
+        Update-Log "No repositories added."
         return
     }
     $sortedRepos = $config.Repos | Sort-Object Name
@@ -184,26 +184,26 @@ function Config-Git {
     }
     $table | Format-Table -AutoSize
     $table | ForEach-Object {
-        Log-Message "Repository: $($_.Name) - $($_.Path)"
+        Update-Log "Repository: $($_.Name) - $($_.Path)"
     }
     $repoNumber = Read-Host "Enter the number of the repo to configure (or 0 to go back)"
-    Log-Message "User input for Config-Git: $repoNumber"
+    Update-Log "User input for Edit-Config: $repoNumber"
     if ($repoNumber -eq "0") { return }
     $repoIndex = [int]$repoNumber - 1
     if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
         $repoPath = $sortedRepos[$repoIndex].Path
         $username = Read-Host "Enter the git username"
         $email = Read-Host "Enter the git email"
-        Log-Message "User input for Config-Git - Username: $username, Email: $email"
+        Update-Log "User input for Edit-Config - Username: $username, Email: $email"
         Set-Location $repoPath
         git config --local user.name $username
         git config --local user.email $email
         Write-Host "Git configuration updated locally for repository: $repoPath"
-        Log-Message "Git configuration updated locally for: $repoPath"
+        Update-Log "Git configuration updated locally for: $repoPath"
     } else {
         Write-Host "Invalid selection."
-        Log-Message "Invalid selection for Config-Git: $repoNumber"
+        Update-Log "Invalid selection for Edit-Config: $repoNumber"
     }
 }
 
-Export-ModuleMember -Function Status-All, Sync-Repo, Sync-All, Config-Git
+Export-ModuleMember -Function Get-Status, Sync-Repo, Sync-All, Edit-Config

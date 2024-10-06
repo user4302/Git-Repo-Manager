@@ -6,7 +6,7 @@ $configFilePath = $gitRepoManagerPath + "\reposConfig.json"
 $logFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "logs"
 
 # Function to log messages
-function Log-Message {
+function Update-Log {
     param (
         [string]$message
     )
@@ -16,7 +16,7 @@ function Log-Message {
     $formattedMessage | Out-File -Append -FilePath $logFilePath
 }
 # Function to load configuration
-function Load-Config {
+function Read-Config {
     if (Test-Path $configFilePath) {
         $config = Get-Content $configFilePath | ConvertFrom-Json
         if (-not ($config.Repos -is [System.Collections.ArrayList])) {
@@ -39,4 +39,4 @@ function Save-Config {
     $configToSave | ConvertTo-Json -Depth 10 | Set-Content $configFilePath
 }
 
-Export-ModuleMember -Function Log-Message, Load-Config, Save-Config
+Export-ModuleMember -Function Update-Log, Read-Config, Save-Config

@@ -1,4 +1,4 @@
-Import-Module -Name "$PSScriptRoot\FunctionsUtil.psm1" -Function Log-Message, Load-Config, Save-Config
+Import-Module -Name "$PSScriptRoot\FunctionsUtil.psm1" -Function Update-Log, Read-Config, Save-Config
 
 # Path to the GitRepoManager directory in the user's document folder
 $gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
@@ -7,7 +7,7 @@ $configFilePath = $gitRepoManagerPath + "\reposConfig.json"
 
 # Function to add a repository with a name
 function Add-Repo {
-    $config = Load-Config
+    $config = Read-Config
     $repoPath = Read-Host "Enter the path to the git repo directory (or 0 to go back)"
     if ($repoPath -eq "0") { return }
 
@@ -24,14 +24,14 @@ function Add-Repo {
     $config.Repos.Add($newRepo) | Out-Null
     Save-Config -config $config
     Write-Host "Repository added successfully."
-    Log-Message "Repository added: $repoName - $repoPath"
+    Update-Log "Repository added: $repoName - $repoPath"
 }
 # Function to view repositories in a table format
-function View-Repos {
-    $config = Load-Config
+function Show-Repos {
+    $config = Read-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."
-        Log-Message "No repositories added."
+        Update-Log "No repositories added."
     } else {
         $sortedRepos = $config.Repos | Sort-Object Name
         $table = @()
@@ -45,17 +45,17 @@ function View-Repos {
         }
         $table | Format-Table -AutoSize
         $table | ForEach-Object {
-            Log-Message "Repository: $($_.Name) - $($_.Path)"
+            Update-Log "Repository: $($_.Name) - $($_.Path)"
         }
     }
     Read-Host "Press Enter to go back"
 }
 # Function to open a repository folder in a table format
 function Open-Repo {
-    $config = Load-Config
+    $config = Read-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."
-        Log-Message "No repositories added."
+        Update-Log "No repositories added."
         return
     }
     $sortedRepos = $config.Repos | Sort-Object Name
@@ -70,28 +70,28 @@ function Open-Repo {
     }
     $table | Format-Table -AutoSize
     $table | ForEach-Object {
-        Log-Message "Repository: $($_.Name) - $($_.Path)"
+        Update-Log "Repository: $($_.Name) - $($_.Path)"
     }
     $repoNumber = Read-Host "Enter the number of the repo to open (or 0 to go back)"
-    Log-Message "User input for Open-Repo: $repoNumber"
+    Update-Log "User input for Open-Repo: $repoNumber"
     if ($repoNumber -eq "0") { return }
     $repoIndex = [int]$repoNumber -1
     if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
         $repoPath = $sortedRepos[$repoIndex].Path
         Invoke-Item $repoPath
         Write-Host "Repository folder opened: $repoPath"
-        Log-Message "Repository folder opened: $repoPath"
+        Update-Log "Repository folder opened: $repoPath"
     } else {
         Write-Host "Invalid selection."
-        Log-Message "Invalid selection for Open-Repo: $repoNumber"
+        Update-Log "Invalid selection for Open-Repo: $repoNumber"
     }
 }
 # Function to remove a repository in a table format
 function Remove-Repo {
-    $config = Load-Config
+    $config = Read-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."
-        Log-Message "No repositories added."
+        Update-Log "No repositories added."
         return
     }
     $sortedRepos = $config.Repos | Sort-Object Name
@@ -106,10 +106,10 @@ function Remove-Repo {
     }
     $table | Format-Table -AutoSize
     $table | ForEach-Object {
-        Log-Message "Repository: $($_.Name) - $($_.Path)"
+        Update-Log "Repository: $($_.Name) - $($_.Path)"
     }
     $repoNumber = Read-Host "Enter the number of the repo to remove (or 0 to go back)"
-    Log-Message "User input for Remove-Repo: $repoNumber"
+    Update-Log "User input for Remove-Repo: $repoNumber"
     if ($repoNumber -eq "0") { return }
     $repoIndex = [int]$repoNumber - 1
     if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
@@ -118,15 +118,15 @@ function Remove-Repo {
             $config.Repos.Remove($removedRepo)
             Save-Config -config $config
             Write-Host "Repository removed successfully."
-            Log-Message "Repository removed: $($removedRepo.Name)"
+            Update-Log "Repository removed: $($removedRepo.Name)"
         } catch {
             Write-Host "Error removing repository: $_"
-            Log-Message "Error removing repository: $_"
+            Update-Log "Error removing repository: $_"
         }
     } else {
         Write-Host "Invalid selection."
-        Log-Message "Invalid selection for Remove-Repo: $repoNumber"
+        Update-Log "Invalid selection for Remove-Repo: $repoNumber"
     }
 }
 
-Export-ModuleMember -Function Add-Repo, View-Repos, Open-Repo, Remove-Repo
+Export-ModuleMember -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo
