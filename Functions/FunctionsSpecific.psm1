@@ -31,7 +31,6 @@ function Copy-Syncthing {
         # Copy the contents from the source to the destination
         Write-Host "Copying contents from $source to $destination"
         Copy-Item -Path "$source\*" -Destination $destination -Recurse -Force
-        Write-Host "Successfully copied contents from $source to $destination"
     }
 
     # Copy the folders before running any Git command
@@ -39,7 +38,7 @@ function Copy-Syncthing {
     Copy-Folder $syncTrayzorLocalSource $syncTrayzorLocalTarget
     Copy-Folder $syncTrayzorRoamingSource $syncTrayzorRoamingTarget
 
-    Write-Host "All folders have been copied to their respective repo locations."
+    Write-Host "All folders have been copied to their respective repo locations.`n"
 }
 # Function to backup all WiFi profiles
 function Backup-Wifi {
