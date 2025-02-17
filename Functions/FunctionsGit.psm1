@@ -102,12 +102,12 @@ function Sync-All {
         
         # Only copy folders if the repo path matches the Syncthing repo
         if ($folderName -like "Syncthing") {
-            Switch-Branch -computerName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
+            Switch-Branch -branchName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
             Copy-Syncthing -repoPath $repo.Path
         }
 
-        if ($folderName -like "Sublime Text" -or $folderName -like "Game Bar To-Do" -or $folderName -like "Logitech G Hub" -or $folderName -like "Screenshots") {
-            Switch-Branch -computerName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
+        if ($folderName -like "Sublime Text" -or $folderName -like "Game Bar To-Do" -or $folderName -like "Logitech G Hub") {
+            Switch-Branch -branchName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
         }
 
         if ($folderName -like "Win10 WiFi Profiles") {
@@ -191,21 +191,21 @@ function Edit-Config {
 
 function Switch-Branch {
     param (
-        [string]$computerName,
+        [string]$branchName,
         [string]$repoPath,
         [ref]$newBranchFlag
     )
 
     Set-Location $repoPath
-    $branchExists = (git branch --list $computerName) -ne $null
+    $branchExists = (git branch --list $branchName) -ne $null
     if ($branchExists) {
-        git checkout $computerName
+        git checkout $branchName
         $newBranchFlag.Value = $false
-        Update-Log "[Git] checkout $computerName`n"
+        Update-Log "[Git] checkout $branchName`n"
     } else {
-        git checkout -b $computerName main
+        git checkout -b $branchName main
         $newBranchFlag.Value = $true
-        Update-Log "[Git] git checkout -b $computerName main`n"
+        Update-Log "[Git] git checkout -b $branchName main`n"
     }
 }
 
