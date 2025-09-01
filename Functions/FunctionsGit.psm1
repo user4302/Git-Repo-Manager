@@ -110,7 +110,7 @@ function Sync-All {
             Switch-Branch -branchName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
         }
 
-        if ($folderName -like "Win10 WiFi Profiles") {
+        if ($folderName -like "Windows WiFi Profiles") {
             # Run the command before syncing the repository
             Backup-Wifi -repoPath $repo.Path
         }
