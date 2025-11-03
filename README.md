@@ -17,13 +17,12 @@ A PowerShell-based command-line tool for managing multiple Git repositories from
 - **Individual Sync**: Sync a single repository (add, commit, pull, push)
 - **Bulk Sync**: Sync all repositories or selected repositories with changes
 - **Per-Repository Git Config**: Configure `user.name` and `user.email` for each repository independently
-- **Repository Configuration Flags**: Set special behaviors (computer branches, Syncthing copy, WiFi backup) per repository
+- **Plugin Scripts**: Run optional per-repo plugin scripts before syncing (e.g., copy Syncthing data, backup WiFi, custom tasks)
 
 ### Special Repository Handling
-- **Computer-Specific Branches**: Automatically create/switch to branches named after your computer hostname
-- **Syncthing Integration**: Automatically copy Syncthing app data folders before syncing
-- **WiFi Profile Backup**: Automatically backup Windows WiFi profiles before syncing
-- **Configuration-Based**: Use `grm.config` files to control special behaviors per repository
+- **Computer-Specific Branches**: Optionally create/switch to a branch named after your computer hostname
+- **Plugin System**: Drop PowerShell scripts into a central `plugins` folder and assign them per repo
+- **Worktrees (optional)**: Configure repos that manage multiple folders/branches via Git worktrees
 
 ### Additional Features
 - **Logging**: Automatic daily logging of all operations
@@ -72,7 +71,7 @@ Git Repository Manager v1.0.0
 ### Sync Workflow
 
 When syncing a repository, the tool performs the following operations:
-1. Apply repository configuration flags (computer branch, Syncthing copy, WiFi backup) if enabled
+1. Execute the repo's plugin script if configured (pre-sync hook), then apply optional branch switching
 2. Stage all changes (`git add .`)
 3. Commit changes with message "GRM commit" (`git commit -m "GRM commit"`)
 4. Pull latest changes from remote (`git pull`)
@@ -89,9 +88,9 @@ Repository list and settings are stored in:
 
 This file is automatically created on first run and contains all your managed repositories.
 
-### Per-Repository Configuration Flags
+### Per-Repository Configuration (Centralized)
 
-Repository configuration flags are stored directly in the centralized `reposConfig.json` file. Each repository entry includes optional configuration flags that control special behaviors:
+Per-repo configuration is stored in the centralized `reposConfig.json` file. Each entry supports:
 
 ```json
 {
@@ -99,23 +98,23 @@ Repository configuration flags are stored directly in the centralized `reposConf
     {
       "Name": "My Repo",
       "Path": "C:\\Projects\\my-repo",
-      "useComputerBranch": true,
-      "copySyncthing": false,
-      "backupWifi": false
+      "pluginScript": "myscript.ps1",
+      "useComputerBranch": false,
+      "useWorktrees": false,
+      "worktreesRoot": ""
     }
   ]
 }
 ```
 
-#### Configuration Flags
+#### Fields
 
-- **`useComputerBranch`** (`boolean`): If `true`, creates or switches to a branch named after your computer's hostname (sanitized, lowercase, no spaces). Useful for repositories that need computer-specific configurations.
-- **`copySyncthing`** (`boolean`): If `true`, copies Syncthing folders (`%LOCALAPPDATA%\Syncthing`, `%LOCALAPPDATA%\SyncTrayzor`, `%APPDATA%\SyncTrayzor`) to the repository in a computer-specific folder before syncing.
-- **`backupWifi`** (`boolean`): If `true`, exports all Windows WiFi profiles to the repository's `Profiles` folder before syncing.
+- `pluginScript` (string): Name of a script in `%USERPROFILE%\\Documents\\GitRepoManager\\plugins` to run before syncing. Receives parameters: `-RepoPath`, `-RepoName`, `-ComputerName`, `-Config`.
+- `useComputerBranch` (bool): If true, switches/creates a branch named after your computer's hostname.
+- `useWorktrees` (bool): If true, indicates this repo uses worktrees (see `worktreesRoot`).
+- `worktreesRoot` (string): Optional root folder for managing per-folder worktrees.
 
-All flags default to `false` when adding a new repository. Use the **Repo Config** menu option (option 9) to edit these settings, or edit the JSON file directly.
-
-See `grm.config.examples.md` for configuration examples (note: these examples show the structure, but configuration is now stored in the centralized `reposConfig.json` file).
+Use the **Repo Config** menu option (9) to edit these settings.
 
 ### Per-Repository Git Configuration
 
@@ -142,10 +141,9 @@ git-repo-manager/
 ├── Functions/
 │   ├── FunctionsRepo.psm1      # Repository management functions
 │   ├── FunctionsGit.psm1       # Git operations functions
-│   ├── FunctionsSpecific.psm1  # Special repository operations
+│   ├── FunctionsSpecific.psm1  # Special repository operations (legacy helpers)
 │   └── FunctionsUtil.psm1      # Utility functions (config, logging)
-├── grm.config.example          # Example grm.config file
-├── grm.config.examples.md      # Detailed configuration examples
+├── plugins/                    # Drop-in PowerShell scripts (pre-sync plugins)
 └── README.md                   # This file
 ```
 

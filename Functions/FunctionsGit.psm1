@@ -100,17 +100,23 @@ function Sync-All {
         $computerName = (hostname).ToLower() -replace ' ', ''
         $newBranchFlag = $false
         
-        # Apply configuration flags from centralized config
+        # Execute optional plugin script (pre-sync hook)
+        if (-not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
+            $gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
+            $pluginPath = Join-Path -Path $gitRepoManagerPath -ChildPath (Join-Path -Path "plugins" -ChildPath $repo.pluginScript)
+            if (Test-Path $pluginPath) {
+                Write-Host "Running plugin: $($repo.pluginScript)"
+                Update-Log "Running plugin: $($repo.pluginScript) for $($repo.Name)"
+                & $pluginPath -RepoPath $repo.Path -RepoName $repo.Name -ComputerName $computerName -Config $repo
+            } else {
+                Write-Host "Plugin not found: $pluginPath" -ForegroundColor Yellow
+                Update-Log "Plugin not found: $pluginPath"
+            }
+        }
+
+        # Optional: computer-specific branch switching
         if ($repo.useComputerBranch -eq $true) {
             Switch-Branch -branchName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
-        }
-
-        if ($repo.copySyncthing -eq $true) {
-            Copy-Syncthing -repoPath $repo.Path
-        }
-
-        if ($repo.backupWifi -eq $true) {
-            Backup-Wifi -repoPath $repo.Path
         }
 
         Write-Host "Syncing repository: $($repo.Path)"

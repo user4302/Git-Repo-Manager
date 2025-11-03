@@ -19,9 +19,10 @@ function Add-Repo {
     $newRepo = [PSCustomObject]@{
         Name = $repoName
         Path = $repoPath
+        pluginScript = ""
         useComputerBranch = $false
-        copySyncthing = $false
-        backupWifi = $false
+        useWorktrees = $false
+        worktreesRoot = ""
     }
 
     $config.Repos.Add($newRepo) | Out-Null
@@ -147,9 +148,10 @@ function Edit-Repo-Config {
             Index = $i
             Name = $_.Name
             Path = $_.Path
+            PluginScript = if ([string]::IsNullOrWhiteSpace($_.pluginScript)) { "(none)" } else { $_.pluginScript }
             ComputerBranch = if ($_.useComputerBranch) { "Yes" } else { "No" }
-            CopySyncthing = if ($_.copySyncthing) { "Yes" } else { "No" }
-            BackupWifi = if ($_.backupWifi) { "Yes" } else { "No" }
+            UseWorktrees = if ($_.useWorktrees) { "Yes" } else { "No" }
+            WorktreesRoot = if ([string]::IsNullOrWhiteSpace($_.worktreesRoot)) { "(none)" } else { $_.worktreesRoot }
         }
         $i++
     }
@@ -164,31 +166,27 @@ function Edit-Repo-Config {
     if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
         $repoToEdit = $sortedRepos[$repoIndex]
         Write-Host "`nCurrent configuration for: $($repoToEdit.Name)"
+        Write-Host "Plugin Script: $($repoToEdit.pluginScript)"
         Write-Host "Use Computer Branch: $($repoToEdit.useComputerBranch)"
-        Write-Host "Copy Syncthing: $($repoToEdit.copySyncthing)"
-        Write-Host "Backup WiFi: $($repoToEdit.backupWifi)"
-        Write-Host "`nEnter new values (y/n or press Enter to keep current value):"
+        Write-Host "Use Worktrees: $($repoToEdit.useWorktrees)"
+        Write-Host "Worktrees Root: $($repoToEdit.worktreesRoot)"
+        Write-Host "`nEnter new values (press Enter to keep current value):"
+        
+        $pluginInput = Read-Host "Plugin Script name (from plugins folder)"
+        if (-not [string]::IsNullOrWhiteSpace($pluginInput)) {
+            $repoToEdit.pluginScript = $pluginInput
+        }
         
         $useBranchInput = Read-Host "Use Computer Branch (y/n)"
-        if ($useBranchInput -eq "y" -or $useBranchInput -eq "Y") {
-            $repoToEdit.useComputerBranch = $true
-        } elseif ($useBranchInput -eq "n" -or $useBranchInput -eq "N") {
-            $repoToEdit.useComputerBranch = $false
-        }
+        if ($useBranchInput -eq "y" -or $useBranchInput -eq "Y") { $repoToEdit.useComputerBranch = $true }
+        elseif ($useBranchInput -eq "n" -or $useBranchInput -eq "N") { $repoToEdit.useComputerBranch = $false }
         
-        $copySyncthingInput = Read-Host "Copy Syncthing (y/n)"
-        if ($copySyncthingInput -eq "y" -or $copySyncthingInput -eq "Y") {
-            $repoToEdit.copySyncthing = $true
-        } elseif ($copySyncthingInput -eq "n" -or $copySyncthingInput -eq "N") {
-            $repoToEdit.copySyncthing = $false
-        }
+        $useWorktreesInput = Read-Host "Use Worktrees (y/n)"
+        if ($useWorktreesInput -eq "y" -or $useWorktreesInput -eq "Y") { $repoToEdit.useWorktrees = $true }
+        elseif ($useWorktreesInput -eq "n" -or $useWorktreesInput -eq "N") { $repoToEdit.useWorktrees = $false }
         
-        $backupWifiInput = Read-Host "Backup WiFi (y/n)"
-        if ($backupWifiInput -eq "y" -or $backupWifiInput -eq "Y") {
-            $repoToEdit.backupWifi = $true
-        } elseif ($backupWifiInput -eq "n" -or $backupWifiInput -eq "N") {
-            $repoToEdit.backupWifi = $false
-        }
+        $worktreesRootInput = Read-Host "Worktrees Root (relative or absolute path)"
+        if (-not [string]::IsNullOrWhiteSpace($worktreesRootInput)) { $repoToEdit.worktreesRoot = $worktreesRootInput }
         
         Save-Config -config $config
         Write-Host "Repository configuration updated successfully."

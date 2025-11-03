@@ -27,6 +27,12 @@ if (-not (Test-Path $logFolderPath)) {
     New-Item -ItemType Directory -Path $logFolderPath | Out-Null
 }
 
+# Ensure the plugins folder exists
+$pluginsFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "plugins"
+if (-not (Test-Path $pluginsFolderPath)) {
+    New-Item -ItemType Directory -Path $pluginsFolderPath | Out-Null
+}
+
 # Function to handle the menu options
 function Main-Menu {
     while ($true) {
