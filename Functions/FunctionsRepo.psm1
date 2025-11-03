@@ -19,6 +19,9 @@ function Add-Repo {
     $newRepo = [PSCustomObject]@{
         Name = $repoName
         Path = $repoPath
+        useComputerBranch = $false
+        copySyncthing = $false
+        backupWifi = $false
     }
 
     $config.Repos.Add($newRepo) | Out-Null
@@ -129,4 +132,72 @@ function Remove-Repo {
     }
 }
 
-Export-ModuleMember -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo
+# Function to edit repository configuration flags
+function Edit-Repo-Config {
+    $config = Read-Config
+    if ($config.Repos.Count -eq 0) {
+        Write-Host "No repositories added."
+        Update-Log "No repositories added."
+        return
+    }
+    $sortedRepos = $config.Repos | Sort-Object Name
+    $table = @()
+    $sortedRepos | ForEach-Object -Begin { $i = 1 } -Process {
+        $table += [PSCustomObject]@{
+            Index = $i
+            Name = $_.Name
+            Path = $_.Path
+            ComputerBranch = if ($_.useComputerBranch) { "Yes" } else { "No" }
+            CopySyncthing = if ($_.copySyncthing) { "Yes" } else { "No" }
+            BackupWifi = if ($_.backupWifi) { "Yes" } else { "No" }
+        }
+        $i++
+    }
+    $table | Format-Table -AutoSize
+    $table | ForEach-Object {
+        Update-Log "Repository: $($_.Name) - $($_.Path)"
+    }
+    $repoNumber = Read-Host "Enter the number of the repo to configure (or 0 to go back)"
+    Update-Log "User input for Edit-Repo-Config: $repoNumber"
+    if ($repoNumber -eq "0") { return }
+    $repoIndex = [int]$repoNumber - 1
+    if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
+        $repoToEdit = $sortedRepos[$repoIndex]
+        Write-Host "`nCurrent configuration for: $($repoToEdit.Name)"
+        Write-Host "Use Computer Branch: $($repoToEdit.useComputerBranch)"
+        Write-Host "Copy Syncthing: $($repoToEdit.copySyncthing)"
+        Write-Host "Backup WiFi: $($repoToEdit.backupWifi)"
+        Write-Host "`nEnter new values (y/n or press Enter to keep current value):"
+        
+        $useBranchInput = Read-Host "Use Computer Branch (y/n)"
+        if ($useBranchInput -eq "y" -or $useBranchInput -eq "Y") {
+            $repoToEdit.useComputerBranch = $true
+        } elseif ($useBranchInput -eq "n" -or $useBranchInput -eq "N") {
+            $repoToEdit.useComputerBranch = $false
+        }
+        
+        $copySyncthingInput = Read-Host "Copy Syncthing (y/n)"
+        if ($copySyncthingInput -eq "y" -or $copySyncthingInput -eq "Y") {
+            $repoToEdit.copySyncthing = $true
+        } elseif ($copySyncthingInput -eq "n" -or $copySyncthingInput -eq "N") {
+            $repoToEdit.copySyncthing = $false
+        }
+        
+        $backupWifiInput = Read-Host "Backup WiFi (y/n)"
+        if ($backupWifiInput -eq "y" -or $backupWifiInput -eq "Y") {
+            $repoToEdit.backupWifi = $true
+        } elseif ($backupWifiInput -eq "n" -or $backupWifiInput -eq "N") {
+            $repoToEdit.backupWifi = $false
+        }
+        
+        Save-Config -config $config
+        Write-Host "Repository configuration updated successfully."
+        Update-Log "Repository configuration updated: $($repoToEdit.Name)"
+    } else {
+        Write-Host "Invalid selection."
+        Update-Log "Invalid selection for Edit-Repo-Config: $repoNumber"
+    }
+    Read-Host "Press Enter to go back"
+}
+
+Export-ModuleMember -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo, Edit-Repo-Config

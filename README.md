@@ -17,6 +17,7 @@ A PowerShell-based command-line tool for managing multiple Git repositories from
 - **Individual Sync**: Sync a single repository (add, commit, pull, push)
 - **Bulk Sync**: Sync all repositories or selected repositories with changes
 - **Per-Repository Git Config**: Configure `user.name` and `user.email` for each repository independently
+- **Repository Configuration Flags**: Set special behaviors (computer branches, Syncthing copy, WiFi backup) per repository
 
 ### Special Repository Handling
 - **Computer-Specific Branches**: Automatically create/switch to branches named after your computer hostname
@@ -63,6 +64,7 @@ Git Repository Manager v1.0.0
 6. Sync Repo     - Sync a single repository
 7. Sync All      - Sync all repositories
 8. Config        - Configure Git user.name and user.email for a repository
+9. Repo Config   - Configure repository flags (computer branch, Syncthing, WiFi backup)
 
 0. Exit
 ```
@@ -70,7 +72,7 @@ Git Repository Manager v1.0.0
 ### Sync Workflow
 
 When syncing a repository, the tool performs the following operations:
-1. Check for `grm.config` and apply special configurations if present
+1. Apply repository configuration flags (computer branch, Syncthing copy, WiFi backup) if enabled
 2. Stage all changes (`git add .`)
 3. Commit changes with message "GRM commit" (`git commit -m "GRM commit"`)
 4. Pull latest changes from remote (`git pull`)
@@ -87,15 +89,21 @@ Repository list and settings are stored in:
 
 This file is automatically created on first run and contains all your managed repositories.
 
-### Per-Repository Configuration (`grm.config`)
+### Per-Repository Configuration Flags
 
-For repositories requiring special handling, create a `grm.config` file in the repository root directory. This JSON file controls special behaviors:
+Repository configuration flags are stored directly in the centralized `reposConfig.json` file. Each repository entry includes optional configuration flags that control special behaviors:
 
 ```json
 {
-  "useComputerBranch": true,
-  "copySyncthing": false,
-  "backupWifi": false
+  "Repos": [
+    {
+      "Name": "My Repo",
+      "Path": "C:\\Projects\\my-repo",
+      "useComputerBranch": true,
+      "copySyncthing": false,
+      "backupWifi": false
+    }
+  ]
 }
 ```
 
@@ -105,9 +113,9 @@ For repositories requiring special handling, create a `grm.config` file in the r
 - **`copySyncthing`** (`boolean`): If `true`, copies Syncthing folders (`%LOCALAPPDATA%\Syncthing`, `%LOCALAPPDATA%\SyncTrayzor`, `%APPDATA%\SyncTrayzor`) to the repository in a computer-specific folder before syncing.
 - **`backupWifi`** (`boolean`): If `true`, exports all Windows WiFi profiles to the repository's `Profiles` folder before syncing.
 
-If `grm.config` doesn't exist in a repository, it will be treated as a standard repository (all flags default to `false`).
+All flags default to `false` when adding a new repository. Use the **Repo Config** menu option (option 9) to edit these settings, or edit the JSON file directly.
 
-See `grm.config.examples.md` for detailed configuration examples.
+See `grm.config.examples.md` for configuration examples (note: these examples show the structure, but configuration is now stored in the centralized `reposConfig.json` file).
 
 ### Per-Repository Git Configuration
 
@@ -163,16 +171,10 @@ git-repo-manager/
 
 ### Setting Up a Repository with Computer-Specific Branch
 
-1. In your repository root, create `grm.config`:
-   ```json
-   {
-     "useComputerBranch": true,
-     "copySyncthing": false,
-     "backupWifi": false
-   }
-   ```
-2. Add the repository to Git Repo Manager
-3. When syncing, the tool will automatically create/switch to your computer's branch
+1. Add the repository to Git Repo Manager (option 1)
+2. Go to Repo Config (option 9) and select the repository
+3. Set "Use Computer Branch" to `y` (yes)
+4. When syncing, the tool will automatically create/switch to your computer's branch
 
 ## Notes
 

@@ -1,6 +1,11 @@
-# grm.config Examples
+# Repository Configuration Examples
 
-The `grm.config` file should be placed in the root of each Git repository that needs special handling.
+Repository configuration flags are stored in the centralized `reposConfig.json` file located at:
+```
+%USERPROFILE%\Documents\GitRepoManager\reposConfig.json
+```
+
+Each repository entry can include configuration flags to control special behaviors. Use the **Repo Config** menu option (option 9) in Git Repo Manager to edit these settings, or edit the JSON file directly.
 
 ## Configuration Flags
 
@@ -46,5 +51,30 @@ The `grm.config` file should be placed in the root of each Git repository that n
 }
 ```
 
-Note: If `grm.config` doesn't exist, the repository will be treated as a standard repository (all flags default to `false`).
+## Configuration File Structure
+
+The complete `reposConfig.json` structure looks like this:
+
+```json
+{
+  "Repos": [
+    {
+      "Name": "Syncthing",
+      "Path": "C:\\Projects\\syncthing",
+      "useComputerBranch": true,
+      "copySyncthing": true,
+      "backupWifi": false
+    },
+    {
+      "Name": "My Standard Repo",
+      "Path": "C:\\Projects\\my-repo",
+      "useComputerBranch": false,
+      "copySyncthing": false,
+      "backupWifi": false
+    }
+  ]
+}
+```
+
+Note: If configuration flags are missing from a repository entry, they will default to `false` (backwards compatibility with existing configurations).
 

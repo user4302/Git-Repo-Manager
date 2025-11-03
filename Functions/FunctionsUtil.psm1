@@ -22,6 +22,18 @@ function Read-Config {
         if (-not ($config.Repos -is [System.Collections.ArrayList])) {
             $config.Repos = [System.Collections.ArrayList]$config.Repos
         }
+        # Ensure all repos have config flags (backwards compatibility)
+        foreach ($repo in $config.Repos) {
+            if (-not $repo.PSObject.Properties['useComputerBranch']) {
+                $repo | Add-Member -MemberType NoteProperty -Name "useComputerBranch" -Value $false -Force
+            }
+            if (-not $repo.PSObject.Properties['copySyncthing']) {
+                $repo | Add-Member -MemberType NoteProperty -Name "copySyncthing" -Value $false -Force
+            }
+            if (-not $repo.PSObject.Properties['backupWifi']) {
+                $repo | Add-Member -MemberType NoteProperty -Name "backupWifi" -Value $false -Force
+            }
+        }
     } else {
         $config = @{ Repos = [System.Collections.ArrayList]@() }
     }

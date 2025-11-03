@@ -1,4 +1,4 @@
-Import-Module -Name "$PSScriptRoot\Functions\FunctionsRepo.psm1" -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo
+Import-Module -Name "$PSScriptRoot\Functions\FunctionsRepo.psm1" -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo, Edit-Repo-Config
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsGit.psm1" -Function Get-Status, Sync-Repo, Sync-All, Edit-Config
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsUtil.psm1" -Function Update-Log, Read-Config, Save-Config
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsSpecific.psm1" -Function Copy-Syncthing, Backup-Wifi
@@ -39,7 +39,8 @@ function Main-Menu {
         Write-Host "5. Status"
         Write-Host "6. Sync Repo"
         Write-Host "7. Sync All"
-        Write-Host "8. Config`n"
+        Write-Host "8. Config"
+        Write-Host "9. Repo Config`n"
         Write-Host "0. Exit`n"
         $choice = Read-Host "Enter your choice"
         Update-Log "User input for Main-Menu: $choice"
@@ -52,6 +53,7 @@ function Main-Menu {
             6 { Sync-Repo }
             7 { Sync-All }
             8 { Edit-Config }
+            9 { Edit-Repo-Config }
             0 { exit }
             default { Write-Host "Invalid choice. Please try again."; Update-Log "Invalid choice: $choice" }
         }

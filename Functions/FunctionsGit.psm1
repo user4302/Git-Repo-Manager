@@ -100,18 +100,16 @@ function Sync-All {
         $computerName = (hostname).ToLower() -replace ' ', ''
         $newBranchFlag = $false
         
-        # Only copy folders if the repo path matches the Syncthing repo
-        if ($folderName -like "Syncthing") {
+        # Apply configuration flags from centralized config
+        if ($repo.useComputerBranch -eq $true) {
             Switch-Branch -branchName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
+        }
+
+        if ($repo.copySyncthing -eq $true) {
             Copy-Syncthing -repoPath $repo.Path
         }
 
-        if ($folderName -like "Sublime Text" -or $folderName -like "Game Bar To-Do" -or $folderName -like "Logitech G Hub") {
-            Switch-Branch -branchName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
-        }
-
-        if ($folderName -like "Windows WiFi Profiles") {
-            # Run the command before syncing the repository
+        if ($repo.backupWifi -eq $true) {
             Backup-Wifi -repoPath $repo.Path
         }
 
