@@ -1,6 +1,6 @@
 # Git Repository Manager
 
-**Version:** 1.0.0
+**Version:** 1.1.0
 
 A PowerShell-based command-line tool for managing multiple Git repositories from a single, intuitive menu interface. Streamline your Git workflow by managing repository status, syncing changes, and handling special repository configurations all in one place.
 
@@ -52,7 +52,7 @@ Simply execute the main script:
 ### Menu Options
 
 ```
-Git Repository Manager v1.0.0
+Git Repository Manager v1.1.0
 
 1. Add Repo      - Add a new repository to manage
 2. Show Repos    - Display all managed repositories
@@ -192,5 +192,5 @@ Contributions, issues, and feature requests are welcome!
 
 ---
 
-**Made with PowerShell** | Version 1.0.0
+**Made with PowerShell** | Version 1.1.0
 
