@@ -3199,3 +3199,164 @@ feat(plugins): add videogame screenshots worktrees plugin
 
 ---
 
+_**User (2025-11-03 05:02Z)**_
+
+dont call it VideoGameScreenshots, generalizr the file name
+
+---
+
+_**Agent (model default, mode Agent)**_
+
+<think><details><summary>Thought Process</summary>
+**Renaming plugin files**
+
+I need to rename the plugin file to something generic, like WorktreesPerFolder.psm1 or FolderWorktrees.psm1. I should also think about updating the README. Users set pluginScript values manually, so I'll rename the file and mention the new name. I plan to delete the old plugin and create a new one with the same content, using read_file to get the content. After that, I'll write the new file and delete the old one. No changes for code references needed since the pluginScript value is set by the user.</details></think>
+
+---
+
+Renaming the plugin to a generic name and preserving its contents. I'll create `plugins/FolderWorktrees.psm1` with the current plugin code and remove `plugins/VideoGameScreenshots.psm1`.
+
+---
+
+<tool-use data-tool-type="read" data-tool-name="read_file">
+<details><summary>Tool use: **read_file** • Read file: plugins/VideoGameScreenshots.psm1</summary>
+
+</details>
+</tool-use>
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="edit_file">
+
+<details><summary>Tool use: **code_edit** • Edit file: plugins/FolderWorktrees.psm1</summary>
+
+**Chunk 1**
+Lines added: 87, lines removed: 1
+
+```diff
+@@ -1,1 +1,87 @@
+- 
++ param(
++     [Parameter(Mandatory=$true)] [string]$RepoPath,
++     [Parameter(Mandatory=$true)] [string]$RepoName,
++     [Parameter(Mandatory=$true)] [string]$ComputerName,
++     [Parameter(Mandatory=$true)] $Config
++ )
++ 
++ function Sanitize-Name {
++     param([string]$name)
++     $sanitized = $name.Trim().ToLower()
++     $sanitized = $sanitized -replace &quot;[^a-z0-9\- _]&quot;, &quot;&quot;
++     $sanitized = $sanitized -replace &quot;[ _]+&quot;, &quot;-&quot;
++     $sanitized = $sanitized.Trim(&#39;-&#39;)
++     if ([string]::IsNullOrWhiteSpace($sanitized)) { $sanitized = &quot;unnamed&quot; }
++     return $sanitized
++ }
++ 
++ function Ensure-Branch {
++     param([string]$repoPath, [string]$branch)
++     $exists = git -C $repoPath rev-parse --verify $branch 2&gt;$null
++     if ($LASTEXITCODE -ne 0) {
++         git -C $repoPath branch $branch main | Out-Null
++     }
++ }
++ 
++ function Ensure-Worktree {
++     param([string]$repoPath, [string]$worktreePath, [string]$branch)
++     if (-not (Test-Path $worktreePath)) {
++         New-Item -ItemType Directory -Path $worktreePath | Out-Null
++     }
++     # Check if path is already a git worktree (has .git file)
++     $gitFile = Join-Path -Path $worktreePath -ChildPath &quot;.git&quot;
++     if (-not (Test-Path $gitFile)) {
++         git -C $repoPath worktree add &quot;$worktreePath&quot; &quot;$branch&quot; | Out-Null
++     }
++ }
++ 
++ try {
++     $root = if (-not [string]::IsNullOrWhiteSpace($Config.worktreesRoot)) { $Config.worktreesRoot } else { $RepoPath }
++     if (-not (Test-Path $root)) {
++         Write-Host &quot;Worktrees root not found: $root&quot; -ForegroundColor Yellow
++         return
++     }
++ 
++     $subfolders = Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue
++     foreach ($folder in $subfolders) {
++         $originalName = $folder.Name
++         $sanitized = Sanitize-Name -name $originalName
++ 
++         if ($sanitized -ne $originalName) {
++             $newPath = Join-Path -Path $root -ChildPath $sanitized
++             if (-not (Test-Path $newPath)) {
++                 Rename-Item -Path $folder.FullName -NewName $sanitized
++                 Update-Log &quot;Renamed folder &#39;$originalName&#39; to &#39;$sanitized&#39; in $root&quot;
++                 $folder = Get-Item -LiteralPath $newPath
++             } else {
++                 Update-Log &quot;Skipped renaming &#39;$originalName&#39; -&gt; &#39;$sanitized&#39; (target exists)&quot;
++                 $folder = Get-Item -LiteralPath $newPath
++             }
++         }
++ 
++         $branch = &quot;game/$sanitized&quot;
++         Ensure-Branch -repoPath $RepoPath -branch $branch
++         Ensure-Worktree -repoPath $RepoPath -worktreePath $folder.FullName -branch $branch
++ 
++         Write-Host &quot;Syncing worktree: $($folder.FullName) -&gt; $branch&quot;
++         Update-Log &quot;Sync worktree: $($folder.FullName) -&gt; $branch&quot;
++ 
++         # Stage/commit/pull/push inside the worktree path
++         $addOut = git -C $folder.FullName add .
++         Update-Log &quot;[Git][worktree add] $addOut&quot;
++ 
++         $commitOut = git -C $folder.FullName commit -m &quot;GRM worktree sync&quot;
++         Update-Log &quot;[Git][worktree commit] $commitOut&quot;
++ 
++         $pullOut = git -C $folder.FullName pull
++         Update-Log &quot;[Git][worktree pull] $pullOut&quot;
++ 
++         # Ensure upstream tracking on first push
++         $pushOut = git -C $folder.FullName push --set-upstream origin &quot;$branch&quot;
++         Update-Log &quot;[Git][worktree push] $pushOut&quot;
++     }
++ }
++ catch {
++     Write-Host &quot;Plugin error: $($_.Exception.Message)&quot; -ForegroundColor Red
++     Update-Log &quot;Plugin error: $($_.Exception.Message)&quot;
++ }
+```
+
+</details>
+
+</tool-use>
+
+---
+
+<tool-use data-tool-type="write" data-tool-name="delete_file">
+<details><summary>Tool use: **delete_file**</summary>
+
+Explanation: undefined
+
+
+</details>
+</tool-use>
+
+---
+
+Renamed the plugin to a generic name and kept behavior the same.
+
+- New plugin file: `plugins/FolderWorktrees.psm1`
+- Old file removed: `plugins/VideoGameScreenshots.psm1`
+- Usage: set `pluginScript` to `FolderWorktrees.psm1` for the repo
+
+## Git Commit Message Summary
+
+```
+chore(plugins): rename videogame plugin to generic name
+
+- Add plugins/FolderWorktrees.psm1 with same functionality
+- Remove plugins/VideoGameScreenshots.psm1
+- Users should set pluginScript to FolderWorktrees.psm1
+```
+
+---
+
