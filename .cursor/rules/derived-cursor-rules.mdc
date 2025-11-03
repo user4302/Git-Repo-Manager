@@ -16,6 +16,7 @@ globs: *
 ## WORKFLOW & RELEASE RULES
 
 1. At the end of each chat response that includes code changes, provide a git commit message summary in standard commit message format that can be copied directly.
+2. This rule is now IDE-wide.
 
     ```
     Short summary (50 chars or less)
