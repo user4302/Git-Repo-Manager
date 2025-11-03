@@ -1,7 +1,6 @@
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsRepo.psm1" -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo, Edit-Repo-Config
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsGit.psm1" -Function Get-Status, Sync-Repo, Sync-All, Edit-Config
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsUtil.psm1" -Function Update-Log, Read-Config, Save-Config
-Import-Module -Name "$PSScriptRoot\Functions\FunctionsSpecific.psm1" -Function Copy-Syncthing, Backup-Wifi
 
 # Path to the GitRepoManager config directory in the user's document folder
 $gitRepoManagerConfigPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"

@@ -141,7 +141,7 @@ git-repo-manager/
 ├── Functions/
 │   ├── FunctionsRepo.psm1      # Repository management functions
 │   ├── FunctionsGit.psm1       # Git operations functions
-│   ├── FunctionsSpecific.psm1  # Special repository operations (legacy helpers)
+│   ├── (removed) FunctionsSpecific.psm1  # Replaced by plugins
 │   └── FunctionsUtil.psm1      # Utility functions (config, logging)
 ├── plugins/                    # Drop-in PowerShell scripts (pre-sync plugins)
 └── README.md                   # This file
