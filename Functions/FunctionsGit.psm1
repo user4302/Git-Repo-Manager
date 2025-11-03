@@ -100,13 +100,21 @@ function Sync-All {
         $computerName = (hostname).ToLower() -replace ' ', ''
         $newBranchFlag = $false
         
-        # Execute optional plugin script (pre-sync hook)
-        if (-not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
-            $appRootPath = Split-Path $PSScriptRoot -Parent
-            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path "plugins" -ChildPath $repo.pluginScript)
+        # Execute plugin scripts (pre-sync hooks) - supports pluginScripts (array) or pluginScript (single)
+        $appRootPath = Split-Path $PSScriptRoot -Parent
+        $pluginsToRun = @()
+        if ($repo.PSObject.Properties['pluginScripts'] -and $repo.pluginScripts) {
+            $pluginsToRun = @($repo.pluginScripts)
+        } elseif (-not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
+            $pluginsToRun = @($repo.pluginScript)
+        }
+
+        foreach ($plugin in $pluginsToRun) {
+            if ([string]::IsNullOrWhiteSpace($plugin)) { continue }
+            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path "plugins" -ChildPath $plugin)
             if (Test-Path $pluginPath) {
-                Write-Host "Running plugin: $($repo.pluginScript)"
-                Update-Log "Running plugin: $($repo.pluginScript) for $($repo.Name)"
+                Write-Host "Running plugin: $plugin"
+                Update-Log "Running plugin: $plugin for $($repo.Name)"
                 & $pluginPath -RepoPath $repo.Path -RepoName $repo.Name -ComputerName $computerName -Config $repo
             } else {
                 Write-Host "Plugin not found: $pluginPath" -ForegroundColor Yellow
