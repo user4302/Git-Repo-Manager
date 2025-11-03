@@ -18,21 +18,65 @@ try {
         return
     }
 
-    $index = 0
-    $groupNumber = 1
-    foreach ($file in $allFiles) {
-        if ($index % $size -eq 0) {
-            $folderName = '{0:D3}' -f $groupNumber
-            $targetDir = Join-Path $RepoPath $folderName
-            if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Path $targetDir | Out-Null }
-            $groupNumber++
+    # Find existing numbered folders (001, 002, ...)
+    $existingGroups = Get-ChildItem -Path $RepoPath -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^[0-9]{3}$' } |
+        Sort-Object { [int]$_.Name }
+
+    $nextGroupNumber = 1
+    $currentTargetDir = $null
+    $currentFillCount = 0
+
+    if ($existingGroups -and $existingGroups.Count -gt 0) {
+        # Use the highest numbered folder as current group
+        $lastGroup = $existingGroups[-1]
+        $currentTargetDir = $lastGroup.FullName
+        $currentFillCount = (Get-ChildItem -Path $currentTargetDir -File -Force -ErrorAction SilentlyContinue | Measure-Object).Count
+        if ($currentFillCount -ge $size) {
+            # Need to start a new group
+            $nextGroupNumber = ([int]$lastGroup.Name) + 1
+            $currentTargetDir = $null
+            $currentFillCount = 0
+        } else {
+            # Continue filling this group
+            $nextGroupNumber = ([int]$lastGroup.Name) + 1
         }
-        Move-Item -LiteralPath $file.FullName -Destination $targetDir -Force
-        $index++
     }
 
-    Write-Host "Grouped $index files into $($groupNumber-1) folders at $RepoPath"
-    Update-Log "GroupFiles: grouped $index files into $($groupNumber-1) folders for $RepoName (size=$size)"
+    $moved = 0
+    foreach ($file in $allFiles) {
+        if (-not $currentTargetDir) {
+            $folderName = '{0:D3}' -f $nextGroupNumber
+            $currentTargetDir = Join-Path $RepoPath $folderName
+            if (-not (Test-Path $currentTargetDir)) { New-Item -ItemType Directory -Path $currentTargetDir | Out-Null }
+            $currentFillCount = (Get-ChildItem -Path $currentTargetDir -File -Force -ErrorAction SilentlyContinue | Measure-Object).Count
+            if ($currentFillCount -ge $size) {
+                # Edge case: folder exists and already full, move to a new one
+                $nextGroupNumber++
+                $folderName = '{0:D3}' -f $nextGroupNumber
+                $currentTargetDir = Join-Path $RepoPath $folderName
+                if (-not (Test-Path $currentTargetDir)) { New-Item -ItemType Directory -Path $currentTargetDir | Out-Null }
+                $currentFillCount = (Get-ChildItem -Path $currentTargetDir -File -Force -ErrorAction SilentlyContinue | Measure-Object).Count
+            }
+        }
+
+        Move-Item -LiteralPath $file.FullName -Destination $currentTargetDir -Force
+        $moved++
+        $currentFillCount++
+
+        if ($currentFillCount -ge $size) {
+            # Start a new group for the next file
+            $nextGroupNumber++
+            $currentTargetDir = $null
+            $currentFillCount = 0
+        }
+    }
+
+    $groupsUsed = if ($existingGroups -and $existingGroups.Count -gt 0) { ([int]$existingGroups[-1].Name) } else { 0 }
+    if ($currentTargetDir) { $groupsUsed = [math]::Max($groupsUsed, [int]([System.IO.Path]::GetFileName($currentTargetDir))) }
+
+    Write-Host "Grouped $moved files into folders (size=$size) at $RepoPath"
+    Update-Log "GroupFiles: moved $moved files into numbered folders for $RepoName (size=$size)"
 }
 catch {
     Write-Host "GroupFiles plugin error: $($_.Exception.Message)" -ForegroundColor Red

@@ -4054,35 +4054,330 @@ additionaly, i also want a plugin that organizes files into folders based on yea
 
 _**Agent (model default, mode Agent)**_
 
+<think><details><summary>Thought Process</summary>
+**Organizing repository files**
 
+I’m thinking about how to set the ordering in the pluginScripts array based on user input. It seems we need to handle .git exclusions, ensuring we only consider files at the repo root and not subdirectories. It's safer to leave existing directories as is and only move files from the root. I’ll implement code changes to add the GroupFiles.ps1 plugin and refine the FunctionsGit and FunctionsRepo plugins to better handle plugin scripts, allowing users to edit the JSON as needed.
+**Implementing runtime support**
+
+I'm thinking about how to support runtime functionality without needing to edit function prompts. For now, I’ll focus on just that and keep the instructions concise. I need to modify the FunctionsGit.psm1 script around the plugin execution code to enable this support, using a safe path build. I'll also create the GroupFiles.ps1 plugin. While updating the README isn't necessary, it's fine to do it if needed. I'll include a status update and commit message for clarity.</details></think>
 
 ---
 
-
+I'll add support for multiple plugins per repo (array), create a new GroupFiles plugin that batches files into numbered folders, and wire it to run in order if you set pluginScripts. Then I'll lint updated files.
 
 ---
 
-<tool-use data-tool-type="unknown" data-tool-name="apply_patch">
+<tool-use data-tool-type="write" data-tool-name="apply_patch">
 <details>
-<summary>Tool use: **apply_patch**</summary>
+        <summary>Tool use: **apply_patch** • Apply patch for Functions/FunctionsGit.psm1</summary>
+      
 
-Status: **loading**
-
+```diff
+&lt;&lt;&#39;PATCH&#39;
+*** Begin Patch
+*** Update File: Functions/FunctionsGit.psm1
+@@
+-        # Execute optional plugin script (pre-sync hook)
+-        if (-not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
+-            $appRootPath = Split-Path $PSScriptRoot -Parent
+-            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path &quot;plugins&quot; -ChildPath $repo.pluginScript)
+-            if (Test-Path $pluginPath) {
+-                Write-Host &quot;Running plugin: $($repo.pluginScript)&quot;
+-                Update-Log &quot;Running plugin: $($repo.pluginScript) for $($repo.Name)&quot;
+-                &amp; $pluginPath -RepoPath $repo.Path -RepoName $repo.Name -ComputerName $computerName -Config $repo
+-            } else {
+-                Write-Host &quot;Plugin not found: $pluginPath&quot; -ForegroundColor Yellow
+-                Update-Log &quot;Plugin not found: $pluginPath&quot;
+-            }
+-        }
++        # Execute plugin scripts (pre-sync hooks) - supports pluginScripts (array) or pluginScript (single)
++        $appRootPath = Split-Path $PSScriptRoot -Parent
++        $pluginsToRun = @()
++        if ($repo.PSObject.Properties[&#39;pluginScripts&#39;] -and $repo.pluginScripts) {
++            $pluginsToRun = @($repo.pluginScripts)
++        } elseif (-not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
++            $pluginsToRun = @($repo.pluginScript)
++        }
++
++        foreach ($plugin in $pluginsToRun) {
++            if ([string]::IsNullOrWhiteSpace($plugin)) { continue }
++            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path &quot;plugins&quot; -ChildPath $plugin)
++            if (Test-Path $pluginPath) {
++                Write-Host &quot;Running plugin: $plugin&quot;
++                Update-Log &quot;Running plugin: $plugin for $($repo.Name)&quot;
++                &amp; $pluginPath -RepoPath $repo.Path -RepoName $repo.Name -ComputerName $computerName -Config $repo
++            } else {
++                Write-Host &quot;Plugin not found: $pluginPath&quot; -ForegroundColor Yellow
++                Update-Log &quot;Plugin not found: $pluginPath&quot;
++            }
++        }
+*** End Patch
+PATCH
+```
 
 </details>
 </tool-use>
 
 ---
 
+<tool-use data-tool-type="write" data-tool-name="edit_file">
+
+<details><summary>Tool use: **code_edit** • Edit file: plugins/GroupFiles.ps1</summary>
+
+**Chunk 1**
+Lines added: 40, lines removed: 1
+
+```diff
+@@ -1,1 +1,40 @@
+- 
++ param(
++     [Parameter(Mandatory=$true)] [string]$RepoPath,
++     [Parameter(Mandatory=$true)] [string]$RepoName,
++     [Parameter(Mandatory=$true)] [string]$ComputerName,
++     [Parameter(Mandatory=$true)] $Config
++ )
++ 
++ try {
++     $size = if ($Config.PSObject.Properties[&#39;groupFilesSize&#39;]) { [int]$Config.groupFilesSize } else { 100 }
++     if ($size -lt 1) { $size = 100 }
++ 
++     # Only files directly under repo root (not in subfolders)
++     $allFiles = Get-ChildItem -Path $RepoPath -File -Force -ErrorAction SilentlyContinue |
++         Where-Object { $_.DirectoryName -ne (Join-Path $RepoPath &#39;.git&#39;) }
++ 
++     if (-not $allFiles -or $allFiles.Count -eq 0) {
++         Write-Host &quot;No files to group in repo root: $RepoPath&quot;
++         return
++     }
++ 
++     $index = 0
++     $groupNumber = 1
++     foreach ($file in $allFiles) {
++         if ($index % $size -eq 0) {
++             $folderName = &#39;{0:D3}&#39; -f $groupNumber
++             $targetDir = Join-Path $RepoPath $folderName
++             if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Path $targetDir | Out-Null }
++             $groupNumber++
++         }
++         Move-Item -LiteralPath $file.FullName -Destination $targetDir -Force
++         $index++
++     }
++ 
++     Write-Host &quot;Grouped $index files into $($groupNumber-1) folders at $RepoPath&quot;
++     Update-Log &quot;GroupFiles: grouped $index files into $($groupNumber-1) folders for $RepoName (size=$size)&quot;
++ }
++ catch {
++     Write-Host &quot;GroupFiles plugin error: $($_.Exception.Message)&quot; -ForegroundColor Red
++     Update-Log &quot;GroupFiles plugin error: $($_.Exception.Message)&quot;
++ }
+```
+
+</details>
+
+</tool-use>
+
+---
+
+<tool-use data-tool-type="generic" data-tool-name="read_lints">
+<details>
+          <summary>Tool use: **read_lints** • Read lints for 2 files</summary>
+      
+Lint paths:
+
+- `Functions/FunctionsGit.psm1`
+- `plugins/GroupFiles.ps1`
+
+Lint results
+
+
+**No lint errors found**
+</details>
+</tool-use>
+
+---
+
+Added multi-plugin support and a new grouping plugin.
+
+What’s new
+- Multiple plugins per repo:
+  - You can now set an array `pluginScripts` in a repo’s config; they run in order before Git ops.
+  - Backward compatible: `pluginScript` (single) still works.
+- New plugin: `plugins/GroupFiles.ps1`
+  - Moves files from the repo root into numbered folders 001, 002, … in batches.
+  - Batch size via `groupFilesSize` in repo config (default 100).
+  - Skips `.git` contents and only processes files in the repo root.
+
+How to chain GroupFiles → FolderWorktrees
+- In your repo entry (reposConfig.json), set:
+```json
+"pluginScripts": [
+  "GroupFiles.ps1",
+  "FolderWorktrees.psm1"
+],
+"groupFilesSize": 100,
+"useWorktrees": true,
+"worktreesRoot": ""  // or a specific path
+```
+- The order ensures files are organized first, then `FolderWorktrees` creates/updates worktrees and pushes per folder.
+
+Run
+- Use menu 6 (Sync Repo) or 7 (Sync All). The plugins run before add/commit/pull/push.
+
+Future note
+- The year/month/day organizer can be another plugin (e.g., DateFolders.ps1). We can add it next and you’ll just include it in `pluginScripts` in the desired order.
+
+## Git Commit Message Summary
+
+```
+feat: support multiple plugins and add GroupFiles plugin
+
+- Execute pluginScripts array in order (fallback to pluginScript string)
+- Add plugins/GroupFiles.ps1 to batch files into numbered folders
+- Configurable batch size via groupFilesSize (default 100)
+- Works with FolderWorktrees by ordering pluginScripts
+```
+
+---
+
+_**User (2025-11-03 05:02Z)**_
+
+oh also, if in case lets ssay there are 990 files, and thwe last folder has only 90 files in it,
+
+when there are new files (normally added in the root path, not in a sub folder)
+
+i want the fodlet hat is not full yet, to be fileld up before a new folder is created and filled in 
+
+---
+
+_**Agent (model default, mode Agent)**_
+
 
 
 ---
 
+<tool-use data-tool-type="write" data-tool-name="edit_file">
 
+<details><summary>Tool use: **code_edit** • Edit file: plugins/GroupFiles.ps1</summary>
+
+**Chunk 1**
+Lines added: 58, lines removed: 14
+
+```diff
+@@ -19,19 +19,63 @@
+      }
+  
+-     $index = 0
+-     $groupNumber = 1
++     # Find existing numbered folders (001, 002, ...)
++     $existingGroups = Get-ChildItem -Path $RepoPath -Directory -ErrorAction SilentlyContinue |
++         Where-Object { $_.Name -match &#39;^[0-9]{3}$&#39; } |
++         Sort-Object { [int]$_.Name }
++ 
++     $nextGroupNumber = 1
++     $currentTargetDir = $null
++     $currentFillCount = 0
++ 
++     if ($existingGroups -and $existingGroups.Count -gt 0) {
++         # Use the highest numbered folder as current group
++         $lastGroup = $existingGroups[-1]
++         $currentTargetDir = $lastGroup.FullName
++         $currentFillCount = (Get-ChildItem -Path $currentTargetDir -File -Force -ErrorAction SilentlyContinue | Measure-Object).Count
++         if ($currentFillCount -ge $size) {
++             # Need to start a new group
++             $nextGroupNumber = ([int]$lastGroup.Name) + 1
++             $currentTargetDir = $null
++             $currentFillCount = 0
++         } else {
++             # Continue filling this group
++             $nextGroupNumber = ([int]$lastGroup.Name) + 1
++         }
++     }
++ 
++     $moved = 0
+      foreach ($file in $allFiles) {
+-         if ($index % $size -eq 0) {
+-             $folderName = &#39;{0:D3}&#39; -f $groupNumber
+-             $targetDir = Join-Path $RepoPath $folderName
+-             if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Path $targetDir | Out-Null }
+-             $groupNumber++
+-         }
+-         Move-Item -LiteralPath $file.FullName -Destination $targetDir -Force
+-         $index++
+-     }
+- 
+-     Write-Host &quot;Grouped $index files into $($groupNumber-1) folders at $RepoPath&quot;
+-     Update-Log &quot;GroupFiles: grouped $index files into $($groupNumber-1) folders for $RepoName (size=$size)&quot;
++         if (-not $currentTargetDir) {
++             $folderName = &#39;{0:D3}&#39; -f $nextGroupNumber
++             $currentTargetDir = Join-Path $RepoPath $folderName
++             if (-not (Test-Path $currentTargetDir)) { New-Item -ItemType Directory -Path $currentTargetDir | Out-Null }
++             $currentFillCount = (Get-ChildItem -Path $currentTargetDir -File -Force -ErrorAction SilentlyContinue | Measure-Object).Count
++             if ($currentFillCount -ge $size) {
++                 # Edge case: folder exists and already full, move to a new one
++                 $nextGroupNumber++
++                 $folderName = &#39;{0:D3}&#39; -f $nextGroupNumber
++                 $currentTargetDir = Join-Path $RepoPath $folderName
++                 if (-not (Test-Path $currentTargetDir)) { New-Item -ItemType Directory -Path $currentTargetDir | Out-Null }
++                 $currentFillCount = (Get-ChildItem -Path $currentTargetDir -File -Force -ErrorAction SilentlyContinue | Measure-Object).Count
++             }
++         }
++ 
++         Move-Item -LiteralPath $file.FullName -Destination $currentTargetDir -Force
++         $moved++
++         $currentFillCount++
++ 
++         if ($currentFillCount -ge $size) {
++             # Start a new group for the next file
++             $nextGroupNumber++
++             $currentTargetDir = $null
++             $currentFillCount = 0
++         }
++     }
++ 
++     $groupsUsed = if ($existingGroups -and $existingGroups.Count -gt 0) { ([int]$existingGroups[-1].Name) } else { 0 }
++     if ($currentTargetDir) { $groupsUsed = [math]::Max($groupsUsed, [int]([System.IO.Path]::GetFileName($currentTargetDir))) }
++ 
++     Write-Host &quot;Grouped $moved files into folders (size=$size) at $RepoPath&quot;
++     Update-Log &quot;GroupFiles: moved $moved files into numbered folders for $RepoName (size=$size)&quot;
+  }
+  catch {
+```
+
+</details>
+
+</tool-use>
 
 ---
 
+Updated GroupFiles to fill the last not-full folder before creating a new one.
 
+Behavior
+- Detects existing numbered folders (001, 002, …).
+- If the last group has free slots (< groupFilesSize), fills it first.
+- Only then creates the next folder and continues batching.
+- Processes only files in the repo root (excludes .git and subfolders).
+- Batch size controlled by `groupFilesSize` (default 100).
+
+Example config chaining
+- To run grouping followed by worktrees:
+```json
+"pluginScripts": [
+  "GroupFiles.ps1",
+  "FolderWorktrees.psm1"
+],
+"groupFilesSize": 100
+```
+
+## Git Commit Message Summary
+
+```
+feat(plugins): fill last not-full group before creating new in GroupFiles
+
+- Detect existing 001..NNN folders and continue filling the last one
+- Create new numbered folder only when current reaches groupFilesSize
+- Keep root-only processing and configurable size
+```
 
 ---
 
