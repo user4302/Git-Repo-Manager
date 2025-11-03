@@ -1,9 +1,9 @@
-# Path to the GitRepoManager directory in the user's document folder
-$gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
+# Path to the GitRepoManager config directory in the user's document folder
+$gitRepoManagerConfigPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
 # Path to the reposConfig.json file
-$configFilePath = $gitRepoManagerPath + "\reposConfig.json"
-# Path to the log folder within the GitRepoManager directory in the documents folder
-$logFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "logs"
+$configFilePath = $gitRepoManagerConfigPath + "\reposConfig.json"
+# Path to the log folder within the GitRepoManager config directory in the documents folder
+$logFolderPath = Join-Path -Path $gitRepoManagerConfigPath -ChildPath "logs"
 
 # Function to log messages
 function Update-Log {

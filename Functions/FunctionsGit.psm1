@@ -102,8 +102,8 @@ function Sync-All {
         
         # Execute optional plugin script (pre-sync hook)
         if (-not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
-            $gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
-            $pluginPath = Join-Path -Path $gitRepoManagerPath -ChildPath (Join-Path -Path "plugins" -ChildPath $repo.pluginScript)
+            $appRootPath = Split-Path $PSScriptRoot -Parent
+            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path "plugins" -ChildPath $repo.pluginScript)
             if (Test-Path $pluginPath) {
                 Write-Host "Running plugin: $($repo.pluginScript)"
                 Update-Log "Running plugin: $($repo.pluginScript) for $($repo.Name)"

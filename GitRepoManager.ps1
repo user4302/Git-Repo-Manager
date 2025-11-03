@@ -3,17 +3,17 @@ Import-Module -Name "$PSScriptRoot\Functions\FunctionsGit.psm1" -Function Get-St
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsUtil.psm1" -Function Update-Log, Read-Config, Save-Config
 Import-Module -Name "$PSScriptRoot\Functions\FunctionsSpecific.psm1" -Function Copy-Syncthing, Backup-Wifi
 
-# Path to the GitRepoManager directory in the user's document folder
-$gitRepoManagerPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
+# Path to the GitRepoManager config directory in the user's document folder
+$gitRepoManagerConfigPath = [Environment]::GetFolderPath("MyDocuments") + "\GitRepoManager"
 # Path to the reposConfig.json file
-$configFilePath = $gitRepoManagerPath + "\reposConfig.json"
-# Path to the log folder within the GitRepoManager directory in the documents folder
-$logFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "logs"
+$configFilePath = $gitRepoManagerConfigPath + "\reposConfig.json"
+# Path to the log folder within the GitRepoManager config directory in the documents folder
+$logFolderPath = Join-Path -Path $gitRepoManagerConfigPath -ChildPath "logs"
 
 
-# Ensure the GitRepoManager directory exists
-if (-not (Test-Path $gitRepoManagerPath)) {
-    New-Item -ItemType Directory -Path $gitRepoManagerPath | Out-Null
+# Ensure the GitRepoManager config directory exists
+if (-not (Test-Path $gitRepoManagerConfigPath)) {
+    New-Item -ItemType Directory -Path $gitRepoManagerConfigPath | Out-Null
 }
 # Ensure the reposConfig.json file exists with initial content
 if (-not (Test-Path $configFilePath)) {
@@ -27,8 +27,9 @@ if (-not (Test-Path $logFolderPath)) {
     New-Item -ItemType Directory -Path $logFolderPath | Out-Null
 }
 
-# Ensure the plugins folder exists
-$pluginsFolderPath = Join-Path -Path $gitRepoManagerPath -ChildPath "plugins"
+# Ensure the plugins folder exists next to the application (repo root)
+$appRootPath = $PSScriptRoot
+$pluginsFolderPath = Join-Path -Path $appRootPath -ChildPath "plugins"
 if (-not (Test-Path $pluginsFolderPath)) {
     New-Item -ItemType Directory -Path $pluginsFolderPath | Out-Null
 }
