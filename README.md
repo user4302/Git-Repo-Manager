@@ -88,9 +88,48 @@ Repository list and settings are stored in:
 
 This file is automatically created on first run and contains all your managed repositories.
 
-### Per-Repository Configuration (Centralized)
+### Configuration Reference
 
-Per-repo configuration is stored in the centralized `reposConfig.json` file. Each entry supports:
+#### Root Level
+- `Repos` (array): List of repository configurations
+
+#### Repository Object Properties
+- `Name` (string): Display name for the repository
+- `Path` (string): Filesystem path to the repository
+- `pluginScripts` (array): Array of plugin script filenames to run before syncing
+- `useComputerBranch` (boolean): If true, creates/uses a branch named after the computer
+- `useWorktrees` (boolean): If true, enables worktree functionality
+- `worktreesRoot` (string): Root directory for worktrees
+- `copyMappings` (array): Used by CopyPaths.ps1 plugin for file/folder copying (see below)
+- `groupFilesSize` (integer): Used by GroupFiles.ps1 (default: 100)
+
+#### Plugin-Specific Configuration
+
+1. **CopyPaths Plugin**
+   - `copyMappings` (array): Defines source and target paths for file copying
+     - `source` (string): Source path (supports variables like `{RepoPath}`, `{ComputerName}`)
+     - `target` (string): Target path (supports variables)
+     - `requireSource` (boolean, optional): If true, skips if source doesn't exist
+
+   Example:
+   ```json
+   "copyMappings": [
+     {
+       "source": "%LOCALAPPDATA%\\Syncthing",
+       "target": "{RepoPath}\\{ComputerName}\\Local_Syncthing",
+       "requireSource": false
+     }
+   ]
+   ```
+
+2. **GroupFiles Plugin**
+   - `groupFilesSize` (integer): Maximum number of files to keep in the root directory before grouping (default: 100)
+
+3. **FolderWorktrees Plugin**
+   - `worktreesRoot` (string): Base directory where worktrees will be created
+   - `useWorktrees` (boolean): Must be true to enable worktree functionality
+
+### Example Configuration
 
 ```json
 {
@@ -98,23 +137,23 @@ Per-repo configuration is stored in the centralized `reposConfig.json` file. Eac
     {
       "Name": "My Repo",
       "Path": "C:\\Projects\\my-repo",
-      "pluginScripts": ["myscript.ps1"],
+      "pluginScripts": ["CopyPaths.ps1"],
       "useComputerBranch": false,
       "useWorktrees": false,
-      "worktreesRoot": ""
+      "worktreesRoot": "C:\\Worktrees",
+      "groupFilesSize": 100,
+      "copyMappings": [
+        {
+          "source": "%APPDATA%\\MyApp",
+          "target": "{RepoPath}\\backup\\{ComputerName}\\AppData"
+        }
+      ]
     }
   ]
 }
 ```
 
-#### Fields
-
-- `pluginScripts` (array): Array of script names in the `plugins` directory to run before syncing. Each script receives parameters: `-RepoPath`, `-RepoName`, `-ComputerName`, `-Config`. Example: `["script1.ps1", "script2.ps1"]`
-- `useComputerBranch` (bool): If true, switches/creates a branch named after your computer's hostname.
-- `useWorktrees` (bool): If true, indicates this repo uses worktrees (see `worktreesRoot`).
-- `worktreesRoot` (string): Optional root folder for managing per-folder worktrees.
-
-Use the **Repo Config** menu option (9) to edit these settings.
+Use the **Repo Config** menu option (9) to edit these settings through the interactive menu.
 
 ### Per-Repository Git Configuration
 
