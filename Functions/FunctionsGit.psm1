@@ -100,13 +100,11 @@ function Sync-All {
         $computerName = (hostname).ToLower() -replace ' ', ''
         $newBranchFlag = $false
         
-        # Execute plugin scripts (pre-sync hooks) - supports pluginScripts (array) or pluginScript (single)
+        # Execute plugin scripts (pre-sync hooks)
         $appRootPath = Split-Path $PSScriptRoot -Parent
         $pluginsToRun = @()
-        if ($repo.PSObject.Properties['pluginScripts'] -and $repo.pluginScripts) {
+        if ($repo.PSObject.Properties['pluginScripts']) {
             $pluginsToRun = @($repo.pluginScripts)
-        } elseif (-not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
-            $pluginsToRun = @($repo.pluginScript)
         }
 
         foreach ($plugin in $pluginsToRun) {

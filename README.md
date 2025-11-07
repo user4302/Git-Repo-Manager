@@ -98,7 +98,7 @@ Per-repo configuration is stored in the centralized `reposConfig.json` file. Eac
     {
       "Name": "My Repo",
       "Path": "C:\\Projects\\my-repo",
-      "pluginScript": "myscript.ps1",
+      "pluginScripts": ["myscript.ps1"],
       "useComputerBranch": false,
       "useWorktrees": false,
       "worktreesRoot": ""
@@ -109,7 +109,7 @@ Per-repo configuration is stored in the centralized `reposConfig.json` file. Eac
 
 #### Fields
 
-- `pluginScript` (string): Name of a script in `%USERPROFILE%\\Documents\\GitRepoManager\\plugins` to run before syncing. Receives parameters: `-RepoPath`, `-RepoName`, `-ComputerName`, `-Config`.
+- `pluginScripts` (array): Array of script names in the `plugins` directory to run before syncing. Each script receives parameters: `-RepoPath`, `-RepoName`, `-ComputerName`, `-Config`. Example: `["script1.ps1", "script2.ps1"]`
 - `useComputerBranch` (bool): If true, switches/creates a branch named after your computer's hostname.
 - `useWorktrees` (bool): If true, indicates this repo uses worktrees (see `worktreesRoot`).
 - `worktreesRoot` (string): Optional root folder for managing per-folder worktrees.
