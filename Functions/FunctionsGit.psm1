@@ -109,14 +109,18 @@ function Sync-All {
 
         foreach ($plugin in $pluginsToRun) {
             if ([string]::IsNullOrWhiteSpace($plugin)) { continue }
-            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path "plugins" -ChildPath $plugin)
+            
+            # Add .ps1 extension if not present
+            $pluginFile = if (-not $plugin.EndsWith('.ps1')) { "$plugin.ps1" } else { $plugin }
+            
+            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path "plugins" -ChildPath $pluginFile)
             if (Test-Path $pluginPath) {
                 Write-Host "Running plugin: $plugin"
                 Update-Log "Running plugin: $plugin for $($repo.Name)"
                 & $pluginPath -RepoPath $repo.Path -RepoName $repo.Name -ComputerName $computerName -Config $repo
             } else {
-                Write-Host "Plugin not found: $pluginPath" -ForegroundColor Yellow
-                Update-Log "Plugin not found: $pluginPath"
+                Write-Host "Plugin not found: $pluginFile (searched at: $pluginPath)" -ForegroundColor Yellow
+                Update-Log "Plugin not found: $pluginFile (searched at: $pluginPath)"
             }
         }
 

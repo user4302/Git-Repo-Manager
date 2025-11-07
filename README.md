@@ -137,7 +137,7 @@ This file is automatically created on first run and contains all your managed re
     {
       "Name": "My Repo",
       "Path": "C:\\Projects\\my-repo",
-      "pluginScripts": ["CopyPaths.ps1"],
+      "pluginScripts": ["CopyPaths"],  // .ps1 extension is optional
       "useComputerBranch": false,
       "useWorktrees": false,
       "worktreesRoot": "C:\\Worktrees",
@@ -152,6 +152,8 @@ This file is automatically created on first run and contains all your managed re
   ]
 }
 ```
+
+> **Note**: When specifying plugin scripts in `pluginScripts`, the `.ps1` extension is optional. The system will automatically append it if not provided.
 
 Use the **Repo Config** menu option (9) to edit these settings through the interactive menu.
 
