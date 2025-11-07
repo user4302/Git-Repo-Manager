@@ -51,16 +51,16 @@ function Show-MainMenu {
         $choice = Read-Host "Enter your choice"
         Update-Log "User input for Main-Menu: $choice"
         switch ($choice) {
-            1 { Add-Repo }
-            2 { Show-Repos }
-            3 { Open-Repo }
-            4 { Remove-Repo }
-            5 { Get-Status }
-            6 { Sync-Repo }
-            7 { Sync-All }
+            "1" { Add-Repo }
+            "2" { Show-Repos }
+            "3" { Open-Repo }
+            "4" { Remove-Repo }
+            "5" { Get-Status }
+            "6" { Sync-Repo }
+            "7" { Sync-All }
             "8" { Edit-GitConfig }
             "9" { Edit-RepoSettings }
-            0 { exit }
+            "0" { exit }
             default { Write-Host "Invalid choice. Please try again."; Update-Log "Invalid choice: $choice" }
         }
     }
