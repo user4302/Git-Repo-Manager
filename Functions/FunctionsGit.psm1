@@ -158,7 +158,7 @@ function Sync-All {
     Read-Host "Press Enter to go back"
 }
 # Function to configure git settings locally for each repository in a table format
-function Edit-Config {
+function Edit-GitConfig {
     $config = Read-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."
@@ -219,4 +219,4 @@ function Switch-Branch {
     }
 }
 
-Export-ModuleMember -Function Get-Status, Sync-Repo, Sync-All, Edit-Config
+Export-ModuleMember -Function Get-Status, Sync-Repo, Sync-All, Edit-GitConfig

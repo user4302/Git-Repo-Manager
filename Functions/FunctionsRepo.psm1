@@ -134,7 +134,7 @@ function Remove-Repo {
 }
 
 # Function to edit repository configuration flags
-function Edit-Repo-Config {
+function Edit-RepoSettings {
     $config = Read-Config
     if ($config.Repos.Count -eq 0) {
         Write-Host "No repositories added."
@@ -198,4 +198,4 @@ function Edit-Repo-Config {
     Read-Host "Press Enter to go back"
 }
 
-Export-ModuleMember -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo, Edit-Repo-Config
+Export-ModuleMember -Function Add-Repo, Show-Repos, Open-Repo, Remove-Repo, Edit-RepoSettings
