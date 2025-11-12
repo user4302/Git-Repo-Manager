@@ -1,6 +1,6 @@
 # Git Repository Manager
 
-**Version:** 1.2.0
+**Version:** 1.3.1
 
 A PowerShell-based command-line tool for managing multiple Git repositories from a single, intuitive menu interface. Streamline your Git workflow by managing repository status, syncing changes, and handling special repository configurations all in one place.
 
@@ -79,83 +79,151 @@ When syncing a repository, the tool performs the following operations:
 
 ## Configuration
 
-### Repository Configuration File
+### Configuration File Location
 
-Repository list and settings are stored in:
-```
-%USERPROFILE%\Documents\GitRepoManager\reposConfig.json
-```
+- **Windows**: `%USERPROFILE%\Documents\GitRepoManager\reposConfig.json`
+- **macOS/Linux**: `~/.config/gitrepos/reposConfig.json`
 
-This file is automatically created on first run and contains all your managed repositories.
+### Configuration Structure
 
-### Configuration Reference
-
-#### Root Level
-- `Repos` (array): List of repository configurations
-
-#### Repository Object Properties
-- `Name` (string): Display name for the repository
-- `Path` (string): Filesystem path to the repository
-- `pluginScripts` (array): Array of plugin script filenames to run before syncing
-- `useComputerBranch` (boolean): If true, creates/uses a branch named after the computer
-- `useWorktrees` (boolean): If true, enables worktree functionality
-- `worktreesRoot` (string): Root directory for worktrees
-- `copyMappings` (array): Used by CopyPaths.ps1 plugin for file/folder copying (see below)
-- `groupFilesSize` (integer): Used by GroupFiles.ps1 (default: 100)
-
-#### Plugin-Specific Configuration
-
-1. **CopyPaths Plugin**
-   - `copyMappings` (array): Defines source and target paths for file copying
-     - `source` (string): Source path (supports variables like `{RepoPath}`, `{ComputerName}`)
-     - `target` (string): Target path (supports variables)
-     - `requireSource` (boolean, optional): If true, skips if source doesn't exist
-
-   Example:
-   ```json
-   "copyMappings": [
-     {
-       "source": "%LOCALAPPDATA%\\Syncthing",
-       "target": "{RepoPath}\\{ComputerName}\\Local_Syncthing",
-       "requireSource": false
-     }
-   ]
-   ```
-
-2. **GroupFiles Plugin**
-   - `groupFilesSize` (integer): Maximum number of files to keep in the root directory before grouping (default: 100)
-
-3. **FolderWorktrees Plugin**
-   - `worktreesRoot` (string): Base directory where worktrees will be created
-   - `useWorktrees` (boolean): Must be true to enable worktree functionality
-
-### Example Configuration
+The configuration uses a nested structure for better organization and extensibility:
 
 ```json
 {
   "Repos": [
     {
-      "Name": "My Repo",
-      "Path": "C:\\Projects\\my-repo",
-      "pluginScripts": ["CopyPaths"],  // .ps1 extension is optional
-      "useComputerBranch": false,
-      "useWorktrees": false,
-      "worktreesRoot": "C:\\Worktrees",
-      "groupFilesSize": 100,
-      "copyMappings": [
-        {
-          "source": "%APPDATA%\\MyApp",
-          "target": "{RepoPath}\\backup\\{ComputerName}\\AppData"
+      "Name": "My Project",
+      "Path": "C:\\Projects\\my-project",
+      "git": {
+        "useComputerBranch": false,
+        "autoSync": true,
+        "worktrees": {
+          "enabled": false,
+          "rootPath": ""
         }
-      ]
+      },
+      "plugins": {
+        "enabled": ["CopyPath"],
+        "config": {
+          "copyPathMappings": [
+            {
+              "source": "C:\\Path\\To\\Source",
+              "target": "{RepoPath}\\backup",
+              "requireSource": false
+            }
+          ]
+        }
+      }
     }
   ]
 }
 ```
 
-> **Note**: When specifying plugin scripts in `pluginScripts`, the `.ps1` extension is optional. The system will automatically append it if not provided.
+### Configuration Options
 
-Use the **Repo Config** menu option (9) to edit these settings through the interactive menu.
+#### Repository Settings
+- **Name**: Display name for the repository
+- **Path**: Full path to the repository directory
+
+#### Git Settings (`git` object)
+- **useComputerBranch** (boolean): If `true`, creates/uses a branch named after the computer hostname
+- **autoSync** (boolean): If `true`, automatically syncs the repository when running bulk operations
+- **worktrees**: Configuration for Git worktrees
+  - **enabled** (boolean): Enable worktree support
+  - **rootPath** (string): Base path for worktree directories
+
+#### Plugin Settings (`plugins` object)
+- **enabled** (array): List of plugin names to run (without .ps1 extension)
+- **config**: Plugin-specific configuration
+  - **copyPathMappings**: Array of source/target mappings for file copying
+    - **source**: Source path (supports environment variables like %APPDATA%)
+    - **target**: Destination path (supports placeholders: {RepoPath}, {ComputerName}, {UserProfile})
+    - **requireSource** (boolean, optional): If `true`, skips the copy if source doesn't exist
+
+### Backward Compatibility
+
+The application maintains backward compatibility with the old configuration format. When loading an old configuration, it will be automatically upgraded to the new format.
+
+### Plugin System
+
+You can extend the functionality of Git Repository Manager by creating PowerShell scripts in the `plugins` directory. These scripts will be executed before the sync operation for repositories where they are enabled.
+
+#### Plugin Structure
+
+1. Create a `.ps1` file in the `plugins` directory
+2. The script will receive a configuration object with repository details
+3. The script can perform any custom operations needed before syncing
+
+#### Plugin Configuration
+
+Plugins can be enabled per-repository by adding their names (without the .ps1 extension) to the `plugins.enabled` array in the configuration.
+
+#### Available Variables
+
+When a plugin is executed, it receives a configuration object with these properties:
+
+- **RepoPath**: Full path to the repository
+- **RepoName**: Name of the repository (as configured in the manager)
+- **ComputerName**: Name of the current computer (lowercase, no spaces)
+- **Config**: Full configuration object for the repository
+- **git**: Git-specific configuration for the repository
+- **plugins**: Plugin configuration for the repository
+
+#### Example Plugin Script
+
+```powershell
+# Sample plugin script (Save as MyPlugin.ps1 in the plugins folder)
+param(
+    [hashtable]$Config
+)
+
+# Access repository information
+$repoName = $Config.RepoName
+$repoPath = $Config.RepoPath
+$computerName = $Config.ComputerName
+
+# Access plugin-specific configuration (if any)
+$myConfig = $Config.plugins.config.MyPlugin
+
+Write-Host "[MyPlugin] Processing repository: $repoName"
+
+# Your custom logic here
+# Example: Process files, run commands, etc.
+
+# Return success (0) or error code
+return 0
+```
+
+#### Built-in Plugins
+
+##### CopyPaths
+
+The CopyPaths plugin copies files/folders before syncing. It's useful for backing up configuration files or syncing data between locations.
+
+**Configuration Example:**
+
+```json
+"plugins": {
+  "enabled": ["CopyPaths"],
+  "config": {
+    "CopyPaths": {
+      "copyMappings": [
+        {
+          "source": "%APPDATA%\\MyApp",
+          "target": "{RepoPath}\\backup\\{ComputerName}\\AppData",
+          "requireSource": false
+        }
+      ]
+    }
+  }
+}
+```
+
+**Supported Placeholders in Paths:**
+- `{RepoPath}`: Repository path
+- `{ComputerName}`: Current computer name
+- `{UserProfile}`: Current user's profile directory
+- Environment variables like `%APPDATA%` are also expanded
 
 ### Per-Repository Git Configuration
 
@@ -233,5 +301,5 @@ Contributions, issues, and feature requests are welcome!
 
 ---
 
-**Made with PowerShell** | Version 1.1.0
+**Made with PowerShell** | Version 1.3.1
 

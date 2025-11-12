@@ -16,18 +16,19 @@ function Get-Status {
             $statusLines = $status -split "`n"
             foreach ($line in $statusLines) {
                 $repoStatus = [PSCustomObject]@{
-                    Name = if ($repo.Name -ne $prevName) { $repo.Name } else { "" }
-                    Path = if ($repo.Path -ne $prevPath) { $repo.Path } else { "" }
+                    Name   = if ($repo.Name -ne $prevName) { $repo.Name } else { "" }
+                    Path   = if ($repo.Path -ne $prevPath) { $repo.Path } else { "" }
                     Status = $line
                 }
                 $repoStatusList += $repoStatus
                 $prevName = $repo.Name
                 $prevPath = $repo.Path
             }
-        } else {
+        }
+        else {
             $repoStatus = [PSCustomObject]@{
-                Name = $repo.Name
-                Path = $repo.Path
+                Name   = $repo.Name
+                Path   = $repo.Path
                 Status = "No changes"
             }
             $repoStatusList += $repoStatus
@@ -47,7 +48,8 @@ function Get-Status {
         if ($choice -eq "y") {
             Sync-All -reposToSync $reposWithChanges
         }
-    } else {
+    }
+    else {
         Write-Host "No repositories with changes." -ForegroundColor Green
         Update-Log "No repositories with changes."
         Read-Host "Press Enter to go back"
@@ -62,8 +64,8 @@ function Sync-Repo {
     $sortedRepos | ForEach-Object -Begin { $i = 1 } -Process {
         $table += [PSCustomObject]@{
             Index = $i
-            Name = $_.Name
-            Path = $_.Path
+            Name  = $_.Name
+            Path  = $_.Path
         }
         $i++
     }
@@ -78,7 +80,8 @@ function Sync-Repo {
     if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
         $repoToSync = $sortedRepos[$repoIndex]
         Sync-All -reposToSync @($repoToSync)
-    } else {
+    }
+    else {
         Write-Host "Invalid selection."
         Update-Log "Invalid selection for Sync-Repo: $repoNumber"
     }
@@ -86,7 +89,7 @@ function Sync-Repo {
 # Function to sync all repositories
 function Sync-All {
     param (
-        [Parameter(Mandatory=$false)]
+        [Parameter(Mandatory = $false)]
         [array]$reposToSync = @()
     )
     $config = Read-Config
@@ -102,11 +105,19 @@ function Sync-All {
         
         # Execute plugin scripts (pre-sync hooks)
         $appRootPath = Split-Path $PSScriptRoot -Parent
+        
+        # Get plugins to run from the new structure
         $pluginsToRun = @()
-        if ($repo.PSObject.Properties['pluginScripts']) {
-            $pluginsToRun = @($repo.pluginScripts)
+        if ($repo.plugins -and $repo.plugins.enabled) {
+            $pluginsToRun = @($repo.plugins.enabled | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        }
+        
+        # Backward compatibility: check old pluginScript property if no plugins are defined in the new structure
+        if ($pluginsToRun.Count -eq 0 -and $repo.PSObject.Properties['pluginScript'] -and -not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
+            $pluginsToRun = @($repo.pluginScript)
         }
 
+        # Process each plugin
         foreach ($plugin in $pluginsToRun) {
             if ([string]::IsNullOrWhiteSpace($plugin)) { continue }
             
@@ -117,15 +128,42 @@ function Sync-All {
             if (Test-Path $pluginPath) {
                 Write-Host "Running plugin: $plugin"
                 Update-Log "Running plugin: $plugin for $($repo.Name)"
-                & $pluginPath -RepoPath $repo.Path -RepoName $repo.Name -ComputerName $computerName -Config $repo
-            } else {
+                
+                # Create a merged config with both new and old structure for backward compatibility
+                $pluginConfig = @{
+                    RepoPath          = $repo.Path
+                    RepoName          = $repo.Name
+                    ComputerName      = $computerName
+                    Config            = $repo
+                    # Include git settings
+                    git               = $repo.git
+                    # Include plugins settings
+                    plugins           = $repo.plugins
+                    
+                    # Backward compatibility for old plugins
+                    pluginScript      = $plugin
+                    useComputerBranch = $repo.git.useComputerBranch
+                    useWorktrees      = $repo.git.worktrees.enabled
+                    worktreesRoot     = $repo.git.worktrees.rootPath
+                    
+                    # Legacy copyMappings for backward compatibility
+                    copyMappings      = if ($plugin -eq 'CopyPath' -and $repo.plugins.config.copyPathMappings) {
+                        $repo.plugins.config.copyPathMappings
+                    }
+                    else { @() }
+                }
+                
+                # Execute plugin with all parameters
+                & $pluginPath @pluginConfig
+            }
+            else {
                 Write-Host "Plugin not found: $pluginFile (searched at: $pluginPath)" -ForegroundColor Yellow
                 Update-Log "Plugin not found: $pluginFile (searched at: $pluginPath)"
             }
         }
 
         # Optional: computer-specific branch switching
-        if ($repo.useComputerBranch -eq $true) {
+        if ($repo.git.useComputerBranch -eq $true) {
             Switch-Branch -branchName $computerName -repoPath $repo.Path -newBranchFlag ([ref]$newBranchFlag)
         }
 
@@ -141,19 +179,20 @@ function Sync-All {
         $gitCommitOutput = git commit -m "GRM commit"
         Update-Log "[Git] commit output: $gitCommitOutput"
         
-        if($newBranchFlag -eq $false) {
+        if ($newBranchFlag -eq $false) {
             # Capture and log the output of git pull
             $gitPullOutput = git pull
             Update-Log "[Git] pull output: $gitPullOutput"
         }
         
-        if($newBranchFlag -eq $false) {
+        if ($newBranchFlag -eq $false) {
             # Capture and log the output of git push
             $gitPushOutput = git push
             Update-Log "[Git] push output: $gitPushOutput`n"
-        } else{
+        }
+        else {
             # Capture and log the output of git push
-            $gitPushOutput =  git push --set-upstream origin $computerName
+            $gitPushOutput = git push --set-upstream origin $computerName
             Update-Log "[Git] push --set-upstream origin output: $gitPushOutput`n"
         }
     }
@@ -174,8 +213,8 @@ function Edit-GitConfig {
     $sortedRepos | ForEach-Object -Begin { $i = 1 } -Process {
         $table += [PSCustomObject]@{
             Index = $i
-            Name = $_.Name
-            Path = $_.Path
+            Name  = $_.Name
+            Path  = $_.Path
         }
         $i++
     }
@@ -197,7 +236,8 @@ function Edit-GitConfig {
         git config --local user.email $email
         Write-Host "Git configuration updated locally for repository: $repoPath"
         Update-Log "Git configuration updated locally for: $repoPath"
-    } else {
+    }
+    else {
         Write-Host "Invalid selection."
         Update-Log "Invalid selection for Edit-Config: $repoNumber"
     }
@@ -216,7 +256,8 @@ function Switch-Branch {
         git checkout $branchName
         $newBranchFlag.Value = $false
         Update-Log "[Git] checkout $branchName`n"
-    } else {
+    }
+    else {
         git checkout -b $branchName main
         $newBranchFlag.Value = $true
         Update-Log "[Git] git checkout -b $branchName main`n"

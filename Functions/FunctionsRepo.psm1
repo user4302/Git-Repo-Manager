@@ -19,10 +19,22 @@ function Add-Repo {
     $newRepo = [PSCustomObject]@{
         Name = $repoName
         Path = $repoPath
-        pluginScript = ""
-        useComputerBranch = $false
-        useWorktrees = $false
-        worktreesRoot = ""
+        git = @{
+            useComputerBranch = $false
+            autoSync = $true
+            worktrees = @{
+                enabled = $false
+                rootPath = ""
+            }
+        }
+        plugins = @{
+            enabled = @()
+            config = @{
+                CopyPaths = @{
+                    copyMappings = @()
+                }
+            }
+        }
     }
 
     $config.Repos.Add($newRepo) | Out-Null
@@ -148,10 +160,10 @@ function Edit-RepoSettings {
             Index = $i
             Name = $_.Name
             Path = $_.Path
-            PluginScript = if ([string]::IsNullOrWhiteSpace($_.pluginScript)) { "(none)" } else { $_.pluginScript }
-            ComputerBranch = if ($_.useComputerBranch) { "Yes" } else { "No" }
-            UseWorktrees = if ($_.useWorktrees) { "Yes" } else { "No" }
-            WorktreesRoot = if ([string]::IsNullOrWhiteSpace($_.worktreesRoot)) { "(none)" } else { $_.worktreesRoot }
+            Plugins = if ($_.plugins.enabled.Count -gt 0) { $_.plugins.enabled -join ", " } else { "(none)" }
+            ComputerBranch = if ($_.git.useComputerBranch) { "Yes" } else { "No" }
+            Worktrees = if ($_.git.worktrees.enabled) { "Yes" } else { "No" }
+            WorktreesRoot = if ([string]::IsNullOrWhiteSpace($_.git.worktrees.rootPath)) { "(default)" } else { $_.git.worktrees.rootPath }
         }
         $i++
     }
@@ -166,27 +178,48 @@ function Edit-RepoSettings {
     if ($repoIndex -ge 0 -and $repoIndex -lt $sortedRepos.Count) {
         $repoToEdit = $sortedRepos[$repoIndex]
         Write-Host "`nCurrent configuration for: $($repoToEdit.Name)"
-        Write-Host "Plugin Script: $($repoToEdit.pluginScript)"
-        Write-Host "Use Computer Branch: $($repoToEdit.useComputerBranch)"
-        Write-Host "Use Worktrees: $($repoToEdit.useWorktrees)"
-        Write-Host "Worktrees Root: $($repoToEdit.worktreesRoot)"
-        Write-Host "`nEnter new values (press Enter to keep current value):"
-        
-        $pluginInput = Read-Host "Plugin Script name (from plugins folder)"
-        if (-not [string]::IsNullOrWhiteSpace($pluginInput)) {
-            $repoToEdit.pluginScript = $pluginInput
+        Write-Host "Plugins: " -NoNewline
+        if ($repoToEdit.plugins.enabled.Count -gt 0) {
+            Write-Host ($repoToEdit.plugins.enabled -join ", ") -ForegroundColor Cyan
+        } else {
+            Write-Host "(none)" -ForegroundColor Gray
         }
         
-        $useBranchInput = Read-Host "Use Computer Branch (y/n)"
-        if ($useBranchInput -eq "y" -or $useBranchInput -eq "Y") { $repoToEdit.useComputerBranch = $true }
-        elseif ($useBranchInput -eq "n" -or $useBranchInput -eq "N") { $repoToEdit.useComputerBranch = $false }
+        Write-Host "Use Computer Branch: " -NoNewline
+        Write-Host $repoToEdit.git.useComputerBranch -ForegroundColor Cyan
         
-        $useWorktreesInput = Read-Host "Use Worktrees (y/n)"
-        if ($useWorktreesInput -eq "y" -or $useWorktreesInput -eq "Y") { $repoToEdit.useWorktrees = $true }
-        elseif ($useWorktreesInput -eq "n" -or $useWorktreesInput -eq "N") { $repoToEdit.useWorktrees = $false }
+        Write-Host "Use Worktrees: " -NoNewline
+        Write-Host $repoToEdit.git.worktrees.enabled -ForegroundColor Cyan
         
-        $worktreesRootInput = Read-Host "Worktrees Root (relative or absolute path)"
-        if (-not [string]::IsNullOrWhiteSpace($worktreesRootInput)) { $repoToEdit.worktreesRoot = $worktreesRootInput }
+        Write-Host "Worktrees Root: " -NoNewline
+        if ([string]::IsNullOrWhiteSpace($repoToEdit.git.worktrees.rootPath)) {
+            Write-Host "(default)" -ForegroundColor Gray
+        } else {
+            Write-Host $repoToEdit.git.worktrees.rootPath -ForegroundColor Cyan
+        }
+        
+        Write-Host "`nEnter new values (press Enter to keep current value):"
+        
+        # Plugins configuration
+        Write-Host "`nPlugins (comma-separated list, e.g., 'CopyPaths,OtherPlugin')"
+        $pluginsInput = Read-Host "Plugins to run (leave empty to keep current)"
+        if (-not [string]::IsNullOrWhiteSpace($pluginsInput)) {
+            $repoToEdit.plugins.enabled = @($pluginsInput -split ',' | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        }
+        
+        # Git settings
+        $useBranchInput = Read-Host "Use Computer Branch (y/n, leave empty to keep current)"
+        if ($useBranchInput -eq "y" -or $useBranchInput -eq "Y") { $repoToEdit.git.useComputerBranch = $true }
+        elseif ($useBranchInput -eq "n" -or $useBranchInput -eq "N") { $repoToEdit.git.useComputerBranch = $false }
+        
+        $useWorktreesInput = Read-Host "Use Worktrees (y/n, leave empty to keep current)"
+        if ($useWorktreesInput -eq "y" -or $useWorktreesInput -eq "Y") { $repoToEdit.git.worktrees.enabled = $true }
+        elseif ($useWorktreesInput -eq "n" -or $useWorktreesInput -eq "N") { $repoToEdit.git.worktrees.enabled = $false }
+        
+        $worktreesRootInput = Read-Host "Worktrees Root (relative or absolute path, leave empty to keep current)"
+        if (-not [string]::IsNullOrWhiteSpace($worktreesRootInput)) { 
+            $repoToEdit.git.worktrees.rootPath = $worktreesRootInput 
+        }
         
         Save-Config -config $config
         Write-Host "Repository configuration updated successfully."

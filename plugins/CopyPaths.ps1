@@ -1,9 +1,19 @@
+# Support both direct parameters and the new Config object
 param(
-    [Parameter(Mandatory=$true)] [string]$RepoPath,
-    [Parameter(Mandatory=$true)] [string]$RepoName,
-    [Parameter(Mandatory=$true)] [string]$ComputerName,
-    [Parameter(Mandatory=$true)] $Config
+    [Parameter(Mandatory=$false)] [string]$RepoPath,
+    [Parameter(Mandatory=$false)] [string]$RepoName,
+    [Parameter(Mandatory=$false)] [string]$ComputerName,
+    [Parameter(Mandatory=$false)] $Config
 )
+
+# Backward compatibility: If Config was not provided, use individual parameters
+if ($null -eq $Config -or $Config -isnot [hashtable]) {
+    $Config = @{
+        RepoPath = $RepoPath
+        RepoName = $RepoName
+        ComputerName = $ComputerName
+    }
+}
 
 function Resolve-Template {
     param([string]$value)
@@ -35,13 +45,24 @@ function Copy-Folder {
 }
 
 try {
-    if (-not $Config.PSObject.Properties['copyMappings']) {
-        Write-Host "No copyMappings found in repo config; skipping." -ForegroundColor Yellow
-        return
+    # Get copyMappings from the new structure first, fall back to old structure
+    $mappings = $null
+    
+    # Check new structure: Config.plugins.config.CopyPaths.copyMappings
+    if ($null -ne $Config.plugins -and 
+        $null -ne $Config.plugins.config -and 
+        $null -ne $Config.plugins.config.CopyPaths -and 
+        $null -ne $Config.plugins.config.CopyPaths.copyMappings) {
+        $mappings = $Config.plugins.config.CopyPaths.copyMappings
     }
-    $mappings = $Config.copyMappings
-    if (-not $mappings -or $mappings.Count -eq 0) {
-        Write-Host "copyMappings is empty; nothing to copy." -ForegroundColor Yellow
+    # Fall back to old structure: Config.copyMappings
+    elseif ($null -ne $Config.copyMappings) {
+        $mappings = $Config.copyMappings
+        Write-Host "Using legacy copyMappings format. Please update your configuration to use the new structure." -ForegroundColor Yellow
+    }
+    
+    if ($null -eq $mappings -or $mappings.Count -eq 0) {
+        Write-Host "No copy mappings found in configuration; nothing to copy." -ForegroundColor Yellow
         return
     }
 
