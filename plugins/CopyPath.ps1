@@ -1,19 +1,6 @@
-# Support both direct parameters and the new Config object
 param(
-    [Parameter(Mandatory=$false)] [string]$RepoPath,
-    [Parameter(Mandatory=$false)] [string]$RepoName,
-    [Parameter(Mandatory=$false)] [string]$ComputerName,
-    [Parameter(Mandatory=$false)] $Config
+    [Parameter(Mandatory=$true)] [hashtable]$Config
 )
-
-# Backward compatibility: If Config was not provided, use individual parameters
-if ($null -eq $Config -or $Config -isnot [hashtable]) {
-    $Config = @{
-        RepoPath = $RepoPath
-        RepoName = $RepoName
-        ComputerName = $ComputerName
-    }
-}
 
 function Resolve-Template {
     param([string]$value)

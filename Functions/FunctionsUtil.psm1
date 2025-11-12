@@ -15,7 +15,7 @@ function Update-Log {
     $formattedMessage = "$timestamp - $message"
     $formattedMessage | Out-File -Append -FilePath $logFilePath
 }
-# Function to load configuration with support for new nested structure
+# Function to load configuration
 function Read-Config {
     if (Test-Path $configFilePath) {
         $config = Get-Content $configFilePath | ConvertFrom-Json
@@ -23,71 +23,27 @@ function Read-Config {
             $config.Repos = [System.Collections.ArrayList]$config.Repos
         }
         
-        # Process each repository
+        # Ensure all required properties exist with defaults for each repository
         foreach ($repo in $config.Repos) {
-            # Migrate from old flat structure to new nested structure if needed
+            # Ensure git config exists
             if ($null -eq $repo.git) {
-                # Create new nested structure
-                $gitConfig = @{
-                    useComputerBranch = $repo.useComputerBranch -eq $true
+                $repo | Add-Member -MemberType NoteProperty -Name 'git' -Value @{
+                    useComputerBranch = $false
                     autoSync = $true
                     worktrees = @{
-                        enabled = $repo.useWorktrees -eq $true
-                        rootPath = $repo.worktreesRoot
+                        enabled = $false
+                        rootPath = ''
                     }
-                }
-                
-                # Remove old properties
-                $repo.PSObject.Properties.Remove('useComputerBranch') | Out-Null
-                $repo.PSObject.Properties.Remove('useWorktrees') | Out-Null
-                $repo.PSObject.Properties.Remove('worktreesRoot') | Out-Null
-                
-                # Add new structure
-                $repo | Add-Member -MemberType NoteProperty -Name 'git' -Value $gitConfig -Force
+                } -Force
             }
             
             # Ensure plugins structure exists
             if ($null -eq $repo.plugins) {
-                $plugins = @{
+                $repo | Add-Member -MemberType NoteProperty -Name 'plugins' -Value @{
                     enabled = @()
                     config = @{
                         copyPathMappings = @()
                     }
-                }
-                
-                # Migrate old pluginScript if it exists
-                if ($null -ne $repo.pluginScript -and $repo.pluginScript -ne '') {
-                    $plugins.enabled = @($repo.pluginScript)
-                }
-                
-                # Migrate copyMappings if they exist at the root
-                if ($null -ne $repo.copyMappings) {
-                    $plugins.config.CopyPaths.copyMappings = $repo.copyMappings
-                    $repo.PSObject.Properties.Remove('copyMappings') | Out-Null
-                }
-                
-                # Remove old pluginScript property if it exists
-                $repo.PSObject.Properties.Remove('pluginScript') | Out-Null
-                
-                # Add new plugins structure
-                $repo | Add-Member -MemberType NoteProperty -Name 'plugins' -Value $plugins -Force
-            }
-            
-            # Ensure all required properties exist with defaults
-            if ($null -eq $repo.git.autoSync) {
-                $repo.git | Add-Member -MemberType NoteProperty -Name 'autoSync' -Value $true -Force
-            }
-            
-            if ($null -eq $repo.git.worktrees) {
-                $repo.git | Add-Member -MemberType NoteProperty -Name 'worktrees' -Value @{
-                    enabled = $false
-                    rootPath = ''
-                } -Force
-            }
-            
-            if ($null -eq $repo.plugins.config.CopyPaths) {
-                $repo.plugins.config | Add-Member -MemberType NoteProperty -Name 'CopyPaths' -Value @{
-                    copyMappings = @()
                 } -Force
             }
             
@@ -132,9 +88,7 @@ function Save-Config {
             plugins = @{
                 enabled = @($repo.plugins.enabled | Where-Object { $_ -ne $null -and $_ -ne '' })
                 config = @{
-                    CopyPaths = @{
-                        copyMappings = @($repo.plugins.config.CopyPaths.copyMappings | Where-Object { $_ -ne $null })
-                    }
+                    copyPathMappings = @($repo.plugins.config.copyPathMappings | Where-Object { $_ -ne $null })
                 }
             }
         }

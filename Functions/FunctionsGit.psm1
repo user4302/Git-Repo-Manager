@@ -106,15 +106,10 @@ function Sync-All {
         # Execute plugin scripts (pre-sync hooks)
         $appRootPath = Split-Path $PSScriptRoot -Parent
         
-        # Get plugins to run from the new structure
+        # Get plugins to run
         $pluginsToRun = @()
         if ($repo.plugins -and $repo.plugins.enabled) {
             $pluginsToRun = @($repo.plugins.enabled | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-        }
-        
-        # Backward compatibility: check old pluginScript property if no plugins are defined in the new structure
-        if ($pluginsToRun.Count -eq 0 -and $repo.PSObject.Properties['pluginScript'] -and -not [string]::IsNullOrWhiteSpace($repo.pluginScript)) {
-            $pluginsToRun = @($repo.pluginScript)
         }
 
         # Process each plugin
@@ -129,28 +124,14 @@ function Sync-All {
                 Write-Host "Running plugin: $plugin"
                 Update-Log "Running plugin: $plugin for $($repo.Name)"
                 
-                # Create a merged config with both new and old structure for backward compatibility
+                # Create config for the plugin
                 $pluginConfig = @{
-                    RepoPath          = $repo.Path
-                    RepoName          = $repo.Name
-                    ComputerName      = $computerName
-                    Config            = $repo
-                    # Include git settings
-                    git               = $repo.git
-                    # Include plugins settings
-                    plugins           = $repo.plugins
-                    
-                    # Backward compatibility for old plugins
-                    pluginScript      = $plugin
-                    useComputerBranch = $repo.git.useComputerBranch
-                    useWorktrees      = $repo.git.worktrees.enabled
-                    worktreesRoot     = $repo.git.worktrees.rootPath
-                    
-                    # Legacy copyMappings for backward compatibility
-                    copyMappings      = if ($plugin -eq 'CopyPath' -and $repo.plugins.config.copyPathMappings) {
-                        $repo.plugins.config.copyPathMappings
-                    }
-                    else { @() }
+                    RepoPath     = $repo.Path
+                    RepoName     = $repo.Name
+                    ComputerName = $computerName
+                    Config       = $repo
+                    git          = $repo.git
+                    plugins      = $repo.plugins
                 }
                 
                 # Execute plugin with all parameters
