@@ -1,6 +1,6 @@
 # Git Repository Manager
 
-**Version:** 1.3.1
+**Version:** 1.4.0
 
 A PowerShell-based command-line tool for managing multiple Git repositories from a single, intuitive menu interface. Streamline your Git workflow by managing repository status, syncing changes, and handling special repository configurations all in one place.
 
@@ -301,5 +301,5 @@ Contributions, issues, and feature requests are welcome!
 
 ---
 
-**Made with PowerShell** | Version 1.3.1
+**Made with PowerShell** | Version 1.4.0
 
