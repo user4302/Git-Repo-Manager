@@ -103,44 +103,17 @@ function Sync-All {
         $computerName = (hostname).ToLower() -replace ' ', ''
         $newBranchFlag = $false
         
-        # Execute plugin scripts (pre-sync hooks)
-        $appRootPath = Split-Path $PSScriptRoot -Parent
-        
-        # Get plugins to run
-        $pluginsToRun = @()
+        # Execute PreSync hooks if plugins are enabled for this repo
         if ($repo.plugins -and $repo.plugins.enabled) {
-            $pluginsToRun = @($repo.plugins.enabled | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-        }
-
-        # Process each plugin
-        foreach ($plugin in $pluginsToRun) {
-            if ([string]::IsNullOrWhiteSpace($plugin)) { continue }
-            
-            # Add .ps1 extension if not present
-            $pluginFile = if (-not $plugin.EndsWith('.ps1')) { "$plugin.ps1" } else { $plugin }
-            
-            $pluginPath = Join-Path -Path $appRootPath -ChildPath (Join-Path -Path "plugins" -ChildPath $pluginFile)
-            if (Test-Path $pluginPath) {
-                Write-Host "Running plugin: $plugin"
-                Update-Log "Running plugin: $plugin for $($repo.Name)"
-                
-                # Create config for the plugin
-                $pluginConfig = @{
-                    RepoPath     = $repo.Path
-                    RepoName     = $repo.Name
-                    ComputerName = $computerName
-                    Config       = $repo
-                    git          = $repo.git
-                    plugins      = $repo.plugins
-                }
-                
-                # Execute plugin with all parameters
-                & $pluginPath @pluginConfig
+            $pluginContext = @{
+                Repo = $repo
+                ComputerName = $computerName
+                Git = $repo.git
+                Plugins = $repo.plugins
             }
-            else {
-                Write-Host "Plugin not found: $pluginFile (searched at: $pluginPath)" -ForegroundColor Yellow
-                Update-Log "Plugin not found: $pluginFile (searched at: $pluginPath)"
-            }
+            
+            # Execute PreSync hooks
+            Invoke-PluginHooks -Plugins $script:Plugins -HookName 'PreSync' -Context $pluginContext
         }
 
         # Optional: computer-specific branch switching
