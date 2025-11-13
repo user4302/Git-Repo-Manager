@@ -61,13 +61,18 @@ function Sync-Repo {
     $config = Read-Config
     $sortedRepos = $config.Repos | Sort-Object Name
     $table = @()
-    $sortedRepos | ForEach-Object -Begin { $i = 1 } -Process {
+    $index = 1
+    foreach ($repo in $sortedRepos) {
         $table += [PSCustomObject]@{
-            Index = $i
-            Name  = $_.Name
-            Path  = $_.Path
+            Index = $index
+            Name = $repo.Name
+            Path = $repo.Path
+            PluginScript = if ([string]::IsNullOrWhiteSpace($repo.pluginScripts)) { "(none)" } else { $repo.pluginScripts }
+            ComputerBranch = if ($repo.useComputerBranch) { "Yes" } else { "No" }
+            UseWorktrees = if ($repo.useWorktrees) { "Yes" } else { "No" }
+            WorktreesRoot = if ([string]::IsNullOrWhiteSpace($repo.worktreesRoot)) { "(none)" } else { $repo.worktreesRoot }
         }
-        $i++
+        $index++
     }
     $table | Format-Table -AutoSize
     $table | ForEach-Object {
@@ -92,6 +97,12 @@ function Sync-All {
         [Parameter(Mandatory = $false)]
         [array]$reposToSync = @()
     )
+    
+    # Initialize plugins for each repository with proper context
+    if (-not $script:Plugins) {
+        $script:Plugins = @{}
+    }
+    
     $config = Read-Config
     $repos = if ($reposToSync.Count -gt 0) { $reposToSync } else { $config.Repos }
     foreach ($repo in $repos) {
@@ -103,16 +114,26 @@ function Sync-All {
         $computerName = (hostname).ToLower() -replace ' ', ''
         $newBranchFlag = $false
         
+        # Initialize plugins for this specific repository if not already done
+        if (-not $script:Plugins[$repo.Name]) {
+            $script:Plugins[$repo.Name] = Initialize-Plugins -RepoPath $repo.Path `
+                                                          -RepoName $repo.Name `
+                                                          -ComputerName $computerName `
+                                                          -Config $repo
+            Write-Verbose "Initialized $($script:Plugins[$repo.Name].Count) plugins for $($repo.Name)"
+        }
+        
+        # Create plugin context
+        $pluginContext = @{
+            Repo = $repo
+            ComputerName = $computerName
+            Git = $repo.git
+            Plugins = $repo.plugins
+        }
+        
         # Execute PreSync hooks if plugins are enabled for this repo
         if ($repo.plugins -and $repo.plugins.enabled) {
-            $pluginContext = @{
-                Repo = $repo
-                ComputerName = $computerName
-                Git = $repo.git
-                Plugins = $repo.plugins
-            }
-            
-            # Execute PreSync hooks
+            Write-Host "`n[Sync] Executing PreSync hooks for $($repo.Name)" -ForegroundColor Cyan
             Invoke-PluginHooks -Plugins $script:Plugins -HookName 'PreSync' -Context $pluginContext
         }
 
@@ -129,9 +150,24 @@ function Sync-All {
         $gitAddOutput = git add .
         Update-Log "[Git] add . output: $gitAddOutput"
         
-        # Capture and log the output of git commit
-        $gitCommitOutput = git commit -m "GRM commit"
-        Update-Log "[Git] commit output: $gitCommitOutput"
+        # Execute PreCommit hooks if plugins are enabled for this repo
+        if ($repo.plugins -and $repo.plugins.enabled) {
+            Write-Host "`n[Sync] Executing PreCommit hooks for $($repo.Name)" -ForegroundColor Cyan
+            Invoke-PluginHooks -Plugins $script:Plugins -HookName 'PreCommit' -Context $pluginContext
+            
+            # Stage any new files that might have been added by plugins
+            $gitAddOutput = git add .
+            Update-Log "[Git] add . output after PreCommit hooks: $gitAddOutput"
+        }
+        
+        # Only commit if there are changes to commit
+        $status = git status --porcelain
+        if ($status) {
+            $gitCommitOutput = git commit -m "GRM commit"
+            Update-Log "[Git] commit output: $gitCommitOutput"
+        } else {
+            Write-Host "No changes to commit" -ForegroundColor Yellow
+        }
         
         if ($newBranchFlag -eq $false) {
             # Capture and log the output of git pull
@@ -205,7 +241,7 @@ function Switch-Branch {
     )
 
     Set-Location $repoPath
-    $branchExists = (git branch --list $branchName) -ne $null
+    $branchExists = $null -ne (git branch --list $branchName)
     if ($branchExists) {
         git checkout $branchName
         $newBranchFlag.Value = $false

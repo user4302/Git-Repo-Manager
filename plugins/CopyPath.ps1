@@ -1,92 +1,151 @@
 # CopyPath Plugin
 # Handles file copying operations before repository sync
 
-function Register-Plugin {
-    param($Config)
-    
-    return @{
-        Name = "CopyPath"
-        Description = "Copies files and folders before repository sync"
-        Hooks = @("PreSync")  # This plugin runs during PreSync
-    }
-}
+# Define the module's functions in the module scope
+$script:ModuleName = "CopyPath"
 
-function Invoke-CopyPath {
+function script:Register-Plugin {
+    [CmdletBinding()]
     param(
-        [Parameter(Mandatory=$true)]
-        [object]$Repo,
-        
-        [Parameter(Mandatory=$true)]
-        [hashtable]$Context
+        [Parameter(Mandatory = $false)]
+        [object]$Config
     )
     
-    # Skip if no copy mappings defined
-    if (-not $Repo.plugins.config.copyPathMappings) {
-        Write-Host "No copy mappings found in configuration; nothing to copy."
-        return
-    }
-    
-    # Process each mapping
-    foreach ($mapping in $Repo.plugins.config.copyPathMappings) {
-        try {
-            $source = $mapping.source
-            $target = $mapping.target
-            $requireSource = if ($null -ne $mapping.requireSource) { $mapping.requireSource } else { $true }
-            
-            # Skip if source is required but doesn't exist
-            if ($requireSource -and -not (Test-Path $source)) {
-                Write-Host "Source not found (skipping): $source"
-                continue
-            }
-            
-            # Resolve template variables in paths
-            $templateContext = @{
-                RepoPath = $Repo.Path
-                ComputerName = $Context.ComputerName
-            }
-            $resolvedSource = Resolve-Template -value $source -Context $templateContext
-            $resolvedTarget = Resolve-Template -value $target -Context $templateContext
-            
-            # Ensure target directory exists
-            $targetDir = [System.IO.Path]::GetDirectoryName($resolvedTarget)
-            if (-not (Test-Path $targetDir)) {
-                New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
-            }
-            
-            # Copy the item
-            Copy-Item -Path $resolvedSource -Destination $resolvedTarget -Recurse -Force
-            Write-Host "Copied: $resolvedSource -> $resolvedTarget"
-            
-        } catch {
-            Write-Error "Error copying $($mapping.source) to $($mapping.target): $_"
-        }
+    return @{
+        Name        = $script:ModuleName
+        Description = "Copies files and folders before repository operations"
+        Hooks       = @("PreSync", "PreCommit")  # Run before sync and before commit
     }
 }
 
-function Resolve-Template {
+# Define the Resolve-Template function
+function script:Resolve-Template {
+    [CmdletBinding()]
     param(
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [string]$value,
         
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [hashtable]$Context
     )
     
     if ([string]::IsNullOrWhiteSpace($value)) { return $value }
     
-    $resolved = $value
-    $resolved = $resolved -replace "\{RepoPath\}", [Regex]::Escape($Context.RepoPath)
-    $resolved = $resolved -replace "\{ComputerName\}", [Regex]::Escape($Context.ComputerName)
-    $resolved = $resolved -replace "\{UserProfile\}", [Regex]::Escape($env:USERPROFILE)
+    # First, expand environment variables (like %APPDATA%)
+    $resolved = [System.Environment]::ExpandEnvironmentVariables($value)
     
-    # Unescape back to normal path (since we used Escape for safe regex replacements)
-    $resolved = $resolved -replace '\\\\', '\'
+    # Then handle our custom template variables
+    $resolved = $resolved -replace "\{RepoPath\}", $Context.RepoPath
+    $resolved = $resolved -replace "\{ComputerName\}", $Context.ComputerName
+    $resolved = $resolved -replace "\{UserProfile\}", $env:USERPROFILE
+    
+    # Normalize path separators
+    $resolved = $resolved -replace '[/\\]', [System.IO.Path]::DirectorySeparatorChar
     
     return $resolved
 }
 
-# Export the Register-Plugin function to make it discoverable
-Export-ModuleMember -Function Register-Plugin
+function script:Invoke-CopyPath {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$HookName,
+        
+        [Parameter(Mandatory = $true)]
+        [object]$Repo,
+        
+        [Parameter(Mandatory = $true)]
+        [hashtable]$Context
+    )
+    
+    Write-Host "[CopyPath] Starting execution for hook: $HookName" -ForegroundColor Cyan
+    Write-Host "[CopyPath] Repository: $($Repo.Name)" -ForegroundColor Cyan
+    
+    # Skip if no copy mappings defined
+    if (-not $Repo.plugins.config.copyPathMappings) {
+        Write-Host "[CopyPath] No copy mappings found in configuration" -ForegroundColor Yellow
+        return
+    }
+    
+    $mappings = $Repo.plugins.config.copyPathMappings
+    Write-Host "[CopyPath] Found $($mappings.Count) mapping(s) to process" -ForegroundColor Cyan
+    
+    # Process each mapping
+    $mappingIndex = 0
+    foreach ($mapping in $mappings) {
+        $mappingIndex++
+        Write-Host "`n[CopyPath] [$HookName] Processing mapping #$mappingIndex" -ForegroundColor Cyan
+        
+        try {
+            $source = $mapping.source
+            $target = $mapping.target
+            $requireSource = if ($null -ne $mapping.requireSource) { $mapping.requireSource } else { $true }
+            
+            # Create template context
+            $templateContext = @{
+                RepoPath     = $Repo.Path
+                ComputerName = $Context.ComputerName
+                UserProfile  = $env:USERPROFILE
+            }
+            
+            # Resolve paths using templates
+            $resolvedSource = script:Resolve-Template -value $source -Context $templateContext
+            $resolvedTarget = script:Resolve-Template -value $target -Context $templateContext
+            
+            Write-Host "[CopyPath] Source: $resolvedSource"
+            Write-Host "[CopyPath] Target: $resolvedTarget"
+            Write-Host "[CopyPath] Require source: $requireSource"
+            
+            # Check if source exists
+            $sourceExists = Test-Path -Path $resolvedSource
+            
+            if (-not $sourceExists -and $requireSource) {
+                Write-Host "[CopyPath] Source not found and is required, skipping" -ForegroundColor Yellow
+                continue
+            }
+            
+            if (-not $sourceExists) {
+                Write-Host "[CopyPath] Source not found but not required, skipping" -ForegroundColor Gray
+                continue
+            }
+            
+            # Ensure target directory exists
+            $targetDir = [System.IO.Path]::GetDirectoryName($resolvedTarget)
+            if (-not (Test-Path -Path $targetDir)) {
+                Write-Host "[CopyPath] Creating target directory: $targetDir"
+                New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+            }
+            
+            # Copy the item
+            Write-Host "[CopyPath] Copying from $resolvedSource to $resolvedTarget" -ForegroundColor Green
+            
+            if ((Get-Item -Path $resolvedSource) -is [System.IO.DirectoryInfo]) {
+                # Copy directory
+                Copy-Item -Path "$resolvedSource\*" -Destination $resolvedTarget -Recurse -Force
+            }
+            else {
+                # Copy file
+                Copy-Item -Path $resolvedSource -Destination $resolvedTarget -Force
+            }
+            
+            Write-Host "[CopyPath] Successfully copied to: $resolvedTarget" -ForegroundColor Green
+            
+        }
+        catch {
+            $errorMsg = "[CopyPath] Error processing mapping #$mappingIndex ($($mapping.source) -> $($mapping.target)): $_"
+            Write-Error $errorMsg
+            if ($_.ScriptStackTrace) {
+                Write-Error "Stack trace: $($_.ScriptStackTrace)"
+            }
+        }
+    }
+    
+    Write-Host "[CopyPath] Completed processing for hook: $HookName" -ForegroundColor Cyan
+}
 
-# Export Invoke-CopyPath to allow direct invocation if needed
-Export-ModuleMember -Function Invoke-CopyPath
+# Export all necessary functions to make them available to the module
+Export-ModuleMember -Function @(
+    'Register-Plugin',
+    'Invoke-CopyPath',
+    'Resolve-Template'
+)

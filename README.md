@@ -1,8 +1,21 @@
 # Git Repository Manager
 
-**Version:** 1.4.0
+**Version:** 1.4.1
 
 A PowerShell-based command-line tool for managing multiple Git repositories from a single, intuitive menu interface. Streamline your Git workflow by managing repository status, syncing changes, and handling special repository configurations all in one place.
+
+## 🚧 Important Notice: Upcoming Python Migration
+
+We're excited to announce that Git Repository Manager will be transitioning to Python to enhance cross-platform compatibility and maintainability. This change will allow us to:
+
+- Support Windows, macOS, and Linux natively
+- Leverage Python's rich ecosystem for Git operations
+- Improve performance and reliability
+- Simplify plugin development
+
+The current PowerShell version will remain fully supported until the Python version reaches feature parity. We'll provide migration guides and tools when the time comes.
+
+---
 
 ## Features
 
@@ -144,9 +157,16 @@ The configuration uses a nested structure for better organization and extensibil
 
 The application maintains backward compatibility with the old configuration format. When loading an old configuration, it will be automatically upgraded to the new format.
 
-### Plugin System
+### Plugin System (Updated in v1.4.1)
 
-You can extend the functionality of Git Repository Manager by creating PowerShell scripts in the `plugins` directory. These scripts will be executed before the sync operation for repositories where they are enabled.
+You can extend the functionality of Git Repository Manager by creating PowerShell scripts in the `plugins` directory. The plugin system has been enhanced with:
+
+- Better error handling and logging
+- Improved template variable resolution
+- Support for environment variables in paths
+- Consistent function scoping
+
+Plugins are executed before the sync operation for repositories where they are enabled.
 
 #### Plugin Structure
 
@@ -196,7 +216,34 @@ return 0
 
 #### Built-in Plugins
 
-##### CopyPaths
+##### CopyPath (Enhanced in v1.4.1)
+
+The CopyPath plugin has been significantly improved with:
+- Support for environment variables in paths (e.g., `%APPDATA%`, `%USERPROFILE%`)
+- Template variables: `{RepoPath}`, `{ComputerName}`, `{UserProfile}`
+- Better error handling and detailed logging
+- Optional source requirement with `requireSource` flag
+- Support for both file and directory copying
+
+Example configuration:
+```json
+"plugins": {
+  "enabled": ["CopyPath"],
+  "config": {
+    "copyPathMappings": [
+      {
+        "source": "%APPDATA%\\Application Data",
+        "target": "{RepoPath}\\backup\\{ComputerName}\\AppData",
+        "requireSource": false
+      }
+    ]
+  }
+}
+```
+
+##### GroupFiles
+
+##### WinWifi
 
 The CopyPaths plugin copies files/folders before syncing. It's useful for backing up configuration files or syncing data between locations.
 
